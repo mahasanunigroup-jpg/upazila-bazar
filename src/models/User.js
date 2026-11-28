@@ -38,7 +38,7 @@ const addressSchema = new mongoose.Schema(
       default: false,
     },
   },
-  { _id: true }
+  { _id: true },
 );
 
 const userSchema = new mongoose.Schema(
@@ -86,6 +86,11 @@ const userSchema = new mongoose.Schema(
       default: [],
     },
 
+    // কাস্টমার ক্যাশব্যাক ওয়ালেট (রেজিস্টার্ড/কর্পোরেট কাস্টমারদের জন্য)
+    walletBalance: { type: Number, default: 0, min: 0 },
+    totalCashbackEarned: { type: Number, default: 0, min: 0 },
+    totalCashbackUsed: { type: Number, default: 0, min: 0 },
+
     // অ্যাডমিন ও রাইডারের বিস্তারিত বায়োডাটা
     biodata: {
       avatar: { type: String, default: "" },
@@ -110,10 +115,17 @@ const userSchema = new mongoose.Schema(
     activeSessionId: { type: String, default: "" },
     lastActiveAt: { type: Date, default: null },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
-userSchema.index({ role: 1, division: 1, district: 1, upazila: 1, union: 1, marketName: 1 });
+userSchema.index({
+  role: 1,
+  division: 1,
+  district: 1,
+  upazila: 1,
+  union: 1,
+  marketName: 1,
+});
 userSchema.index({ createdAt: -1 });
 
 if (mongoose.models.User) {

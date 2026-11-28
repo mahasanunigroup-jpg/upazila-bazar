@@ -28,22 +28,37 @@ async function getUserFromCookie() {
   }
 }
 
-// ১. কাস্টমারের অর্ডার লিস্ট (রাইডার, সেলার ও ফিডব্যাকের তথ্যসহ)
+// ১. কাস্টমারের অর্ডার লিস্ট ও প্রোফাইল তথ্য (রাইডার, সেলার ও ফিডব্যাকসহ)
 export async function GET() {
   try {
     await connectDB();
     const user = await getUserFromCookie();
-    const userId = user ? user.userId || user.id : null;
+    const userId = user ? user.userId || user.id || user._id || user.sub : null;
 
-    const query = userId ? { customerId: userId } : {};
+    if (!userId) {
+      return NextResponse.json({ success: true, orders: [], customer: null }, { status: 200 });
+    }
 
-    const rawOrders = await Order.find(query)
-      .populate("riderId", "name phone upazila")
-      .sort({ createdAt: -1 })
-      .limit(20)
+    const customerDoc = await User.findById(userId)
+      .select("name email phone role")
       .lean();
 
-    // সব অর্ডারের সব আইটেম থেকে ইউনিক sellerId সংগ্রহ করা
+    const queryConditions = [
+      { customerId: userId },
+      { customer: userId },
+      { userId: userId },
+    ];
+
+    if (customerDoc?.phone) {
+      queryConditions.push({ customer_phone: customerDoc.phone });
+    }
+
+    const rawOrders = await Order.find({ $or: queryConditions })
+      .populate("riderId", "name phone upazila")
+      .sort({ createdAt: -1 })
+      .limit(30)
+      .lean();
+
     const sellerIds = [
       ...new Set(
         rawOrders.flatMap((o) =>
@@ -54,10 +69,12 @@ export async function GET() {
       ),
     ];
 
-    // একসাথে সব সেলারের নাম, দোকানের নাম ও ফোন নম্বর নিয়ে আসা
-    const sellers = await User.find({ _id: { $in: sellerIds } })
-      .select("name shopName phone")
-      .lean();
+    const sellers =
+      sellerIds.length > 0
+        ? await User.find({ _id: { $in: sellerIds } })
+            .select("name shopName phone")
+            .lean()
+        : [];
 
     const sellerMap = new Map(sellers.map((s) => [s._id.toString(), s]));
 
@@ -98,7 +115,7 @@ export async function GET() {
           const sellerInfo = sellerMap.get(i.sellerId?.toString()) || {};
           return {
             name: i.name || i.title || "পণ্য",
-            qty: `${i.qty || 1} টি`,
+            qty: i.unitLabel || `${i.qty || 1} টি`,
             price: `৳${Math.round((i.price || 0) * (i.qty || 1))}`,
             shopName: i.shopName || sellerInfo.shopName || "উপজেলা ভেরিফায়েড স্টোর",
             sellerName: sellerInfo.name || "",
@@ -108,13 +125,22 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json({ success: true, orders: formattedOrders }, { status: 200 });
+    return NextResponse.json(
+      {
+        success: true,
+        orders: formattedOrders,
+        customer: customerDoc ? JSON.parse(JSON.stringify(customerDoc)) : null,
+      },
+      { status: 200 }
+    );
   } catch (error) {
     console.error("Fetch Orders Error:", error);
-    return NextResponse.json({ success: false, orders: [], error: "অর্ডার লোড হয়নি" }, { status: 500 });
+    return NextResponse.json(
+      { success: false, orders: [], customer: null, error: "অর্ডার লোড হয়নি" },
+      { status: 500 }
+    );
   }
 }
-
 // ২. চেকআউট থেকে নতুন অর্ডার তৈরির POST API
 export async function POST(req) {
   try {
@@ -127,7 +153,9 @@ export async function POST(req) {
       district = "কিশোরগঞ্জ",
       upazila = "ভৈরব",
       customer_address,
+      delivery_charge = 0,
       payment_method = "Cash on Delivery",
+      useWallet = false,
     } = body;
 
     if (!items || items.length === 0) {
@@ -135,7 +163,7 @@ export async function POST(req) {
     }
 
     const user = await getUserFromCookie();
-    const customerId = user ? user.userId || user.id : null;
+    const customerId = user ? user.userId || user.id || user._id || user.sub : null;
 
     const validProductIds = items
       .map((i) => i.productId || i._id || i.id)
@@ -147,7 +175,7 @@ export async function POST(req) {
 
     const productMap = new Map(dbProducts.map((p) => [p._id.toString(), p]));
 
-    let calculatedTotal = 0;
+    let calculatedSubtotal = 0;
     const verifiedItems = [];
 
     for (const item of items) {
@@ -156,7 +184,7 @@ export async function POST(req) {
 
       const finalPrice = dbProduct ? Number(dbProduct.price) : extractNumber(item.price);
       const finalQty = Number(item.qty || item.quantity || 1);
-      calculatedTotal += finalPrice * finalQty;
+      calculatedSubtotal += finalPrice * finalQty;
 
       let validSellerId = dbProduct?.sellerId || item.sellerId;
       if (!mongoose.Types.ObjectId.isValid(validSellerId)) {
@@ -174,6 +202,34 @@ export async function POST(req) {
       });
     }
 
+    const safeDeliveryCharge = Math.max(0, Number(delivery_charge || 0));
+    const grossBill = Math.round(calculatedSubtotal + safeDeliveryCharge);
+
+    // ওয়ালেট ব্যালেন্স যাচাই ও কর্তন (সার্ভার-সাইড সুরক্ষা)
+    let walletUsedAmount = 0;
+    if (useWallet && customerId && mongoose.Types.ObjectId.isValid(customerId)) {
+      const customerDoc = await User.findById(customerId).select("walletBalance").lean();
+      const availableBalance = Number(customerDoc?.walletBalance || 0);
+
+      if (availableBalance > 0) {
+        walletUsedAmount = Math.min(availableBalance, grossBill);
+        walletUsedAmount = Math.round(walletUsedAmount * 100) / 100;
+
+        if (walletUsedAmount > 0) {
+          await User.updateOne(
+            { _id: customerId },
+            {
+              $inc: {
+                walletBalance: -walletUsedAmount,
+                totalCashbackUsed: walletUsedAmount,
+              },
+            }
+          );
+        }
+      }
+    }
+
+    const finalPayableAmount = Math.max(0, Math.round(grossBill - walletUsedAmount));
     const randomNum = Math.floor(100000 + Math.random() * 900000);
     const generatedOrderId = `UB-${randomNum}`;
 
@@ -185,8 +241,16 @@ export async function POST(req) {
       district,
       upazila,
       customer_address: customer_address || "",
-      total_amount: Math.round(calculatedTotal),
-      payment_method,
+      delivery_charge: safeDeliveryCharge,
+      discount: walletUsedAmount,
+      total_amount: finalPayableAmount,
+      payment_method:
+        walletUsedAmount > 0 && finalPayableAmount === 0
+          ? "Wallet Balance"
+          : walletUsedAmount > 0
+          ? `${payment_method} + Wallet (৳${walletUsedAmount})`
+          : payment_method,
+      paymentStatus: finalPayableAmount === 0 ? "Paid" : "Unpaid",
       items: verifiedItems,
     });
 

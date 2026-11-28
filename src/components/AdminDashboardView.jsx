@@ -25,8 +25,9 @@ export default async function AdminDashboardView({ admin }) {
     totalSellers,
     totalRiders,
     totalProducts,
-    orders,
+    ordersRaw,
     recentUsersRaw,
+
   ] = await Promise.all([
     User.countDocuments({ role: "customer", ...locationFilter }),
     User.countDocuments({ role: "seller", ...locationFilter }),
@@ -52,6 +53,8 @@ export default async function AdminDashboardView({ admin }) {
       .lean(),
   ]);
 
+  const orders = Array.isArray(ordersRaw) ? ordersRaw : [];
+
   let totalSales = 0;
   let deliveredCount = 0;
   let pendingCount = 0;
@@ -67,13 +70,15 @@ export default async function AdminDashboardView({ admin }) {
     }
   });
 
+
   const recentOrders = orders.slice(0, 5).map((o) => ({
     _id: o._id.toString(),
     orderId: o.orderId || o._id.toString().slice(-6).toUpperCase(),
     customerName: o.customer_name || "ক্রেতা",
     upazila: o.upazila || "",
     amount: o.total_amount || 0,
-    status: o.deliveryStatus === "delivered" ? "delivered" : o.status || "pending",
+    status:
+      o.deliveryStatus === "delivered" ? "delivered" : o.status || "pending",
     date: new Date(o.createdAt).toLocaleDateString("bn-BD", {
       day: "numeric",
       month: "short",
@@ -109,13 +114,33 @@ export default async function AdminDashboardView({ admin }) {
         </div>
         {(admin.role === "admin" || admin.role === "super_admin") && (
           <div className="flex flex-wrap gap-2 text-xs font-semibold">
-            <Link href="/admin/division" className="text-slate-600 hover:text-emerald-600">বিভাগ</Link>
+            <Link
+              href="/admin/division"
+              className="text-slate-600 hover:text-emerald-600"
+            >
+              বিভাগ
+            </Link>
             <span>•</span>
-            <Link href="/admin/district" className="text-slate-600 hover:text-emerald-600">জেলা</Link>
+            <Link
+              href="/admin/district"
+              className="text-slate-600 hover:text-emerald-600"
+            >
+              জেলা
+            </Link>
             <span>•</span>
-            <Link href="/admin/upazila" className="text-slate-600 hover:text-emerald-600">উপজেলা</Link>
+            <Link
+              href="/admin/upazila"
+              className="text-slate-600 hover:text-emerald-600"
+            >
+              উপজেলা
+            </Link>
             <span>•</span>
-            <Link href="/admin/union" className="text-slate-600 hover:text-emerald-600">ইউনিয়ন</Link>
+            <Link
+              href="/admin/union"
+              className="text-slate-600 hover:text-emerald-600"
+            >
+              ইউনিয়ন
+            </Link>
           </div>
         )}
       </div>
@@ -123,7 +148,9 @@ export default async function AdminDashboardView({ admin }) {
       {/* আগের হুবহু ৪টি মেইন স্ট্যাটস কার্ড */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl shadow-sm border border-gray-100">
-          <p className="text-xs font-medium text-gray-500">মোট প্ল্যাটফর্ম বিক্রি</p>
+          <p className="text-xs font-medium text-gray-500">
+            মোট প্ল্যাটফর্ম বিক্রি
+          </p>
           <p className="text-2xl font-bold text-emerald-600 mt-1">
             ৳{totalSales.toLocaleString("bn-BD")}
           </p>
@@ -171,6 +198,8 @@ export default async function AdminDashboardView({ admin }) {
           </Link>
         </div>
       </div>
+     
+
       {/* আগের হুবহু নিচের ২ কলাম */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-5">
@@ -203,7 +232,8 @@ export default async function AdminDashboardView({ admin }) {
                       </span>
                     </p>
                     <p className="text-xs text-gray-500">
-                      {order.customerName} {order.upazila ? `• ${order.upazila}` : ""}
+                      {order.customerName}{" "}
+                      {order.upazila ? `• ${order.upazila}` : ""}
                     </p>
                   </div>
 
@@ -214,8 +244,8 @@ export default async function AdminDashboardView({ admin }) {
                         order.status === "delivered"
                           ? "bg-emerald-100 text-emerald-700"
                           : order.status === "cancelled"
-                          ? "bg-red-100 text-red-700"
-                          : "bg-amber-100 text-amber-700"
+                            ? "bg-red-100 text-red-700"
+                            : "bg-amber-100 text-amber-700"
                       }`}
                     >
                       {order.status}
@@ -252,9 +282,12 @@ export default async function AdminDashboardView({ admin }) {
                   className="py-3 flex items-center justify-between text-sm"
                 >
                   <div>
-                    <p className="font-semibold text-gray-800">{partner.name}</p>
+                    <p className="font-semibold text-gray-800">
+                      {partner.name}
+                    </p>
                     <p className="text-xs text-gray-500">
-                      {partner.phone} {partner.locationTag ? `• ${partner.locationTag}` : ""}
+                      {partner.phone}{" "}
+                      {partner.locationTag ? `• ${partner.locationTag}` : ""}
                     </p>
                   </div>
 

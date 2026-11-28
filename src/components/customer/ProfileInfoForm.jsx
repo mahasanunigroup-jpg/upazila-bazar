@@ -12,8 +12,8 @@ export default function ProfileInfoForm() {
           </h2>
         </div>
 
-        <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap shrink-0">
-          কর্পোরেট প্রোফাইল
+        <span className="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap shrink-0">
+          ভেরিফায়েড কাস্টমার
         </span>
       </div>
 

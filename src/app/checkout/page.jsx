@@ -17,6 +17,10 @@ export default function CheckoutPage() {
   const [rates, setRates] = useState({ inside: 40, outside: 60 });
   const [deliveryZone, setDeliveryZone] = useState("inside");
 
+  // ক্যাশব্যাক ওয়ালেট ব্যালেন্স স্টেট
+  const [walletBalance, setWalletBalance] = useState(0);
+  const [useWallet, setUseWallet] = useState(false);
+
   const applySavedAddress = (addr, fallbackDistrict = "কিশোরগঞ্জ", fallbackUpazila = "ভৈরব") => {
     if (!addr) return;
     const formattedAddr = [
@@ -70,6 +74,7 @@ export default function CheckoutPage() {
         if (addrRes.ok) {
           const { customer, addresses = [] } = await addrRes.json();
           setSavedAddresses(addresses);
+          setWalletBalance(Number(customer?.walletBalance || 0));
 
           const upazila = customer?.upazila || savedLoc?.upazila || "ভৈরব";
           const district = customer?.district || savedLoc?.district || "কিশোরগঞ্জ";
@@ -106,6 +111,7 @@ export default function CheckoutPage() {
   const subTotal = Math.round(cartItems.reduce((sum, item) => sum + item.price * item.quantity, 0));
   const deliveryCharge = cartItems.length > 0 ? (deliveryZone === "inside" ? rates.inside : rates.outside) : 0;
   const totalAmount = subTotal + deliveryCharge;
+  const walletDeduction = useWallet ? Math.min(walletBalance, totalAmount) : 0;
 
   const handleOrderSubmit = async (e) => {
     e.preventDefault();
@@ -125,6 +131,7 @@ export default function CheckoutPage() {
           upazila: savedLoc?.upazila || "ভৈরব",
           delivery_charge: deliveryCharge,
           payment_method: "Cash on Delivery",
+          useWallet,
           items: cartItems,
         }),
       });
@@ -143,7 +150,7 @@ export default function CheckoutPage() {
       setLoading(false);
     }
   };
-   return (
+  return (
     <div className="min-h-screen bg-gray-50 py-4 sm:py-8 px-3 sm:px-6 lg:px-8">
       <div className="max-w-5xl mx-auto mb-3 sm:mb-5">
         <Link
@@ -204,128 +211,112 @@ export default function CheckoutPage() {
           )}
 
           <form onSubmit={handleOrderSubmit} className="space-y-3.5">
-            {/* নাম ও মোবাইল নাম্বার (পাশাপাশি বা স্লিম স্ট্যাক) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
-                  <User className="w-3.5 h-3.5 text-gray-400" /> প্রাপকের নাম
-                </label>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                গ্রাহকের নাম *
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
                 <input
                   type="text"
                   required
-                  placeholder="উদাঃ আব্দুর রহমান"
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full bg-gray-50/60 focus:bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900 focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none transition"
+                  placeholder="আপনার পূর্ণ নাম লিখুন"
+                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-gray-300 rounded-xl focus:border-green-500 outline-none"
                 />
               </div>
+            </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5 text-gray-400" /> মোবাইল নাম্বার
-                </label>
+            <div>
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                মোবাইল নম্বর *
+              </label>
+              <div className="relative">
+                <Phone className="w-4 h-4 text-gray-400 absolute left-3 top-3" />
                 <input
                   type="tel"
                   required
-                  placeholder="উদাঃ 017XXXXXXXX"
                   value={formData.phone}
                   onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  className="w-full bg-gray-50/60 focus:bg-white border border-gray-200 rounded-xl px-3.5 py-2.5 text-sm font-medium text-gray-900 focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none transition"
+                  placeholder="01XXXXXXXXX"
+                  className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-gray-300 rounded-xl focus:border-green-500 outline-none"
                 />
               </div>
             </div>
 
-            {/* ডেলিভারি এলাকা নির্বাচন */}
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                ডেলিভারি এলাকা নির্বাচন করুন
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                ডেলিভারি এলাকা *
               </label>
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setDeliveryZone("inside")}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     deliveryZone === "inside"
-                      ? "border-green-600 bg-green-50/80 text-green-900 ring-1 ring-green-600"
-                      : "border-gray-200 bg-gray-50/50 text-gray-600 hover:bg-gray-50"
+                      ? "bg-green-50 border-green-600 text-green-700"
+                      : "bg-white border-gray-200 text-gray-600"
                   }`}
                 >
-                  <div>
-                    <div className="text-[11px] font-medium">পৌরসভা এলাকা</div>
-                    <div className="text-xs sm:text-sm font-extrabold mt-0.5">
-                      ৳{rates.inside} টাকা
-                    </div>
-                  </div>
-                  {deliveryZone === "inside" && (
-                    <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
-                  )}
+                  পৌরসভা ভেতরে (৳{rates.inside})
                 </button>
-
                 <button
                   type="button"
                   onClick={() => setDeliveryZone("outside")}
-                  className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex items-center justify-between ${
+                  className={`py-2 px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${
                     deliveryZone === "outside"
-                      ? "border-green-600 bg-green-50/80 text-green-900 ring-1 ring-green-600"
-                      : "border-gray-200 bg-gray-50/50 text-gray-600 hover:bg-gray-50"
+                      ? "bg-green-50 border-green-600 text-green-700"
+                      : "bg-white border-gray-200 text-gray-600"
                   }`}
                 >
-                  <div>
-                    <div className="text-[11px] font-medium">ইউনিয়ন / গ্রাম</div>
-                    <div className="text-xs sm:text-sm font-extrabold mt-0.5">
-                      ৳{rates.outside} টাকা
-                    </div>
-                  </div>
-                  {deliveryZone === "outside" && (
-                    <CheckCircle2 className="w-4 h-4 text-green-600 shrink-0" />
-                  )}
+                  পৌরসভা বাইরে (৳{rates.outside})
                 </button>
               </div>
             </div>
 
-            {/* সম্পূর্ণ ঠিকানা */}
             <div>
-              <label className="block text-xs font-semibold text-gray-600 mb-1 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-gray-400" /> সম্পূর্ণ ঠিকানা
+              <label className="block text-xs font-bold text-gray-700 mb-1">
+                বিস্তারিত ডেলিভারি ঠিকানা *
               </label>
               <textarea
+                rows={3}
                 required
-                rows="2"
-                placeholder="গ্রাম/মহল্লা, ইউনিয়ন, উপজেলা"
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                className="w-full bg-gray-50/60 focus:bg-white border border-gray-200 rounded-xl px-3.5 py-2 text-sm font-medium text-gray-900 focus:border-green-500 focus:ring-2 focus:ring-green-100 outline-none transition resize-none"
+                placeholder="বাড়ি/হোল্ডিং নম্বর, মহল্লা, ইউনিয়ন লিখুন..."
+                className="w-full p-3 text-xs sm:text-sm border border-gray-300 rounded-xl focus:border-green-500 outline-none"
               />
             </div>
 
-            {/* অর্ডার সাবমিট বাটন */}
             <button
               type="submit"
               disabled={loading || cartItems.length === 0}
-              className="w-full bg-green-600 hover:bg-green-700 active:scale-[0.99] text-white text-xs sm:text-sm font-bold py-3 px-4 rounded-xl transition flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 cursor-pointer"
+              className="w-full py-3 bg-green-600 hover:bg-green-700 text-white font-bold text-xs sm:text-sm rounded-xl transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
             >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>অর্ডার সম্পন্ন হচ্ছে...</span>
-                </>
-              ) : (
-                <span>ক্যাশ অন ডেলিভারিতে অর্ডার করুন • ৳{totalAmount}</span>
-              )}
+              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
+              <span>
+                {loading
+                  ? "অর্ডার প্রসেস হচ্ছে..."
+                  : `অর্ডার কনফার্ম করুন (৳${Math.max(0, totalAmount - walletDeduction)})`}
+              </span>
             </button>
           </form>
         </div>
 
-        {/* ডান পাশের অর্ডার সামারি কার্ড */}
+        {/* অর্ডার সামারি কার্ড (ওয়ালেট অপশনসহ) */}
         <OrderSummaryCard
           cartItems={cartItems}
           subTotal={subTotal}
           deliveryCharge={deliveryCharge}
           totalAmount={totalAmount}
           onRemoveItem={handleRemoveItem}
+          walletBalance={walletBalance}
+          useWallet={useWallet}
+          onToggleWallet={setUseWallet}
+          walletDeduction={walletDeduction}
         />
       </div>
     </div>
   );
 }
-

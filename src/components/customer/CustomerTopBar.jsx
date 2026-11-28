@@ -8,6 +8,7 @@ import {
   ShoppingBag,
   Building2,
   Home,
+  Wallet,
 } from "lucide-react";
 import LogoutButton from "./LogoutButton";
 
@@ -18,12 +19,12 @@ export default function CustomerTopBar({ customer }) {
     { href: "/", label: "হোম বাজার", icon: Home },
     { href: "/customer/dashboard", label: "ড্যাশবোর্ড", icon: LayoutDashboard },
     { href: "/orders", label: "আমার অর্ডার", icon: ShoppingBag },
+    { href: "/customer/wallet", label: "আয়-ব্যয়", icon: Wallet },
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-2xs">
+    <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-2xs print:hidden">
       <div className="mx-auto max-w-6xl px-2.5 sm:px-6 lg:px-8">
-        {/* উপরের স্লিম রো */}
         <div className="flex h-12 sm:h-15 items-center justify-between gap-1.5">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <Link
@@ -73,8 +74,8 @@ export default function CustomerTopBar({ customer }) {
           </div>
         </div>
 
-        {/* মোবাইল নেভিগেশন ট্যাব (স্লিম) */}
-        <div className="grid grid-cols-3 md:hidden gap-1.5 py-1.5 border-t border-gray-100">
+        {/* মোবাইল নেভিগেশন ট্যাব (৪ কলাম) */}
+        <div className="grid grid-cols-4 md:hidden gap-1 py-1.5 border-t border-gray-100">
           {navLinks.map((item) => {
             const Icon = item.icon;
             const isActive = pathname === item.href;

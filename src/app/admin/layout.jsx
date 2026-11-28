@@ -125,6 +125,13 @@ async function ProtectedAdminWrapper({ children }) {
               </Link>
 
               <Link
+                href="/admin/cashback-settings"
+                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
+              >
+                🎁 ক্যাশব্যাক কন্ট্রোল
+              </Link>
+
+              <Link
                 href="/admin/settings"
                 className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
               >

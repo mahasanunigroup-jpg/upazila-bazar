@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { jwtVerify } from "jose";
-import dbConnect from "@/lib/dbConnect";
+import connectDB from "@/lib/db";
 import User from "@/models/User";
 import Order from "@/models/Order";
 
@@ -10,9 +10,7 @@ import CustomerTopBar from "@/components/customer/CustomerTopBar";
 import CustomerStats from "@/components/customer/CustomerStats";
 import ProfileInfoForm from "@/components/customer/ProfileInfoForm";
 import AddressBook from "@/components/customer/AddressBook";
-import RecentOrdersPreview from "@/components/customer/RecentOrdersPreview";
 
-// টোকেন ভেরিফাই হেল্পার
 async function getAuthenticatedCustomer() {
   const cookieStore = await cookies();
   const token = cookieStore.get("token")?.value;
@@ -30,7 +28,6 @@ async function getAuthenticatedCustomer() {
   }
 }
 
-// ইনস্ট্যান্ট নেভিগেশনের জন্য স্কেলিটন লোডার
 function DashboardSkeleton() {
   return (
     <div>
@@ -43,15 +40,12 @@ function DashboardSkeleton() {
           <div className="h-24 bg-white rounded-xl border border-gray-200" />
           <div className="h-24 bg-white rounded-xl border border-gray-200" />
         </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 h-80 bg-white rounded-xl border border-gray-200" />
-          <div className="lg:col-span-1 h-80 bg-white rounded-xl border border-gray-200" />
-        </div>
+        <div className="h-64 bg-white rounded-xl border border-gray-200" />
       </div>
     </div>
   );
 }
-// ডায়নামিক ডাটা ও অথেনটিকেশন কম্পোনেন্ট
+
 async function DashboardContent() {
   const auth = await getAuthenticatedCustomer();
 
@@ -59,13 +53,15 @@ async function DashboardContent() {
     redirect("/login?redirect=/customer/dashboard");
   }
 
-  await dbConnect();
+  await connectDB();
 
   const userId = auth.userId || auth.id || auth._id || auth.sub;
 
   const [userDoc, ordersDoc] = await Promise.all([
     User.findById(userId).select("-password").lean(),
-    Order.find({ customer: userId }).sort({ createdAt: -1 }).lean(),
+    Order.find({ customerId: userId })
+      .select("status deliveryStatus total_amount createdAt")
+      .lean(),
   ]);
 
   if (!userDoc) {
@@ -73,40 +69,64 @@ async function DashboardContent() {
   }
 
   const customer = JSON.parse(JSON.stringify(userDoc));
-  const orders = JSON.parse(JSON.stringify(ordersDoc));
+  const rawOrders = JSON.parse(JSON.stringify(ordersDoc));
 
-  // চলতি মাস ও বছরের হিসাব (মাসিক খরচের সামারির জন্য)
+  const orders = rawOrders.map((o) => {
+    const normalizedStatus =
+      o.deliveryStatus === "delivered"
+        ? "delivered"
+        : (o.status || "pending").toLowerCase();
+
+    const billAmount = Number(o.total_amount ?? 0);
+
+    return {
+      ...o,
+      status: normalizedStatus,
+      totalAmount: billAmount,
+      total_amount: billAmount,
+    };
+  });
+
   const now = new Date();
   const currentMonth = now.getMonth();
   const currentYear = now.getFullYear();
 
-  const monthlyExpense = orders
-    .filter((o) => {
+  let monthlyExpense = 0;
+  let pendingOrders = 0;
+  let deliveredOrders = 0;
+
+  for (const o of orders) {
+    if (o.status === "delivered") {
+      deliveredOrders += 1;
+    } else if (
+      ["pending", "confirmed", "accepted", "processing", "shipped", "out_for_delivery"].includes(o.status)
+    ) {
+      pendingOrders += 1;
+    }
+
+    if (o.status !== "cancelled" && o.createdAt) {
       const orderDate = new Date(o.createdAt);
-      return (
-        o.status !== "cancelled" &&
+      if (
         orderDate.getMonth() === currentMonth &&
         orderDate.getFullYear() === currentYear
-      );
-    })
-    .reduce((sum, o) => sum + Number(o.totalAmount || o.grandTotal || 0), 0);
+      ) {
+        monthlyExpense += o.totalAmount;
+      }
+    }
+  }
 
   const stats = {
     totalOrders: orders.length,
-    pendingOrders: orders.filter((o) =>
-      ["pending", "confirmed", "processing", "shipped"].includes(o.status)
-    ).length,
-    deliveredOrders: orders.filter((o) => o.status === "delivered").length,
+    pendingOrders,
+    deliveredOrders,
     monthlyExpense,
   };
 
   return (
     <>
-      {/* ১. একদম উপরে স্টিকি নেভিগেশন ও কর্পোরেট বার */}
       <CustomerTopBar customer={customer} />
 
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6 pt-6">
-        {/* স্বাগতম কার্ড */}
         <div className="bg-white px-4 py-3.5 sm:p-5 rounded-xl border border-gray-200 shadow-2xs">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <h1 className="text-base sm:text-xl font-bold text-gray-900">
@@ -121,26 +141,17 @@ async function DashboardContent() {
           </p>
         </div>
 
-        {/* ২. অর্ডার ও মাসিক খরচের সামারি কার্ডস */}
-        <CustomerStats stats={stats} />
+        <CustomerStats stats={stats} orders={orders} />
 
-        {/* ৩. মূল গ্রিড */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
-            <ProfileInfoForm customer={customer} />
-            <AddressBook initialAddresses={customer.addresses || []} />
-          </div>
-
-          <div className="lg:col-span-1">
-            <RecentOrdersPreview orders={orders.slice(0, 3)} />
-          </div>
+        <div className="space-y-6">
+          <ProfileInfoForm />
+          <AddressBook initialAddresses={customer.addresses || []} />
         </div>
       </div>
     </>
   );
 }
 
-// মূল পেজ এক্সপোর্ট
 export default function CustomerDashboardPage() {
   return (
     <main className="min-h-screen bg-gray-50 pb-12">
