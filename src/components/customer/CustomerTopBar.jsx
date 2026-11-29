@@ -20,6 +20,8 @@ export default function CustomerTopBar({ customer }) {
     { href: "/customer/dashboard", label: "ড্যাশবোর্ড", icon: LayoutDashboard },
     { href: "/orders", label: "আমার অর্ডার", icon: ShoppingBag },
     { href: "/customer/wallet", label: "আয়-ব্যয়", icon: Wallet },
+    { href: "/customer/referral", label: "রেফারেল", icon: Wallet }
+
   ];
 
   return (

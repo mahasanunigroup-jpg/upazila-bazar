@@ -5,6 +5,7 @@ import connectDB from "@/lib/db";
 import Order from "@/models/Order";
 import User from "@/models/User";
 import PlatformSetting from "@/models/PlatformSetting";
+import ReferralSettings from "@/models/ReferralSettings";
 import { recordAuditLog } from "@/lib/auditLogger";
 
 async function verifyRider() {
@@ -41,29 +42,23 @@ export async function PATCH(req) {
 
     const updateData = { deliveryStatus };
     let creditedCashback = 0;
+    let creditedReferralBonus = 0;
 
     if (deliveryStatus === "delivered") {
       updateData.status = "delivered";
       updateData.paymentStatus = "Paid";
 
-      // রেজিস্টার্ড (কর্পোরেট) কাস্টমার হলে এবং আগে ক্যাশব্যাক না পেয়ে থাকলে অটো-ক্যাশব্যাক হিসাব
-      if (order.customerId && !order.isCashbackCredited) {
-        const [customer, setting] = await Promise.all([
-          User.findById(order.customerId).select("role accountType").lean(),
+      // কাস্টমার, গ্লোবাল ক্যাশব্যাক সেটিং এবং রেফারেল সেটিং প্যারালালভাবে আনা
+      if (order.customerId) {
+        const [customer, setting, refSetting] = await Promise.all([
+          User.findById(order.customerId).select("role accountType referredBy").lean(),
           PlatformSetting.findOne({ key: "global_settings" }).lean(),
+          ReferralSettings.findOne().lean(),
         ]);
 
-        const isCashbackEnabled = setting?.isCashbackEnabled ?? true;
-        const sharePercent = Number(setting?.customerCashbackSharePercent ?? 20);
-
-        if (
-          customer &&
-          customer.role === "customer" &&
-          isCashbackEnabled &&
-          sharePercent > 0
-        ) {
-          // পণ্যের আসল মূল্য (ডেলিভারি চার্জ বাদে) থেকে প্ল্যাটফর্ম কমিশন ও কাস্টমার শেয়ার বের করা
-          const itemsSubtotal = Array.isArray(order.items) && order.items.length > 0
+        // পণ্যের আসল মূল্য ও প্ল্যাটফর্ম কমিশন হিসাব (ক্যাশব্যাক ও রেফারেল উভয়ের জন্য)
+        const itemsSubtotal =
+          Array.isArray(order.items) && order.items.length > 0
             ? order.items.reduce(
                 (sum, item) =>
                   item.itemStatus !== "cancelled"
@@ -73,10 +68,22 @@ export async function PATCH(req) {
               )
             : Math.max(0, Number(order.total_amount || 0) - Number(order.delivery_charge || 0));
 
-          const platformCommissionRate = Number(order.commissionRate ?? 5);
-          const platformCommission = (itemsSubtotal * platformCommissionRate) / 100;
+        const platformCommissionRate = Number(order.commissionRate ?? 5);
+        const platformCommission = (itemsSubtotal * platformCommissionRate) / 100;
+
+        // ১. কাস্টমার নিজস্ব ক্যাশব্যাক হিসাব
+        const isCashbackEnabled = setting?.isCashbackEnabled ?? true;
+        const sharePercent = Number(setting?.customerCashbackSharePercent ?? 20);
+
+        if (
+          !order.isCashbackCredited &&
+          customer &&
+          customer.role === "customer" &&
+          isCashbackEnabled &&
+          sharePercent > 0
+        ) {
           const rawCashback = (platformCommission * sharePercent) / 100;
-          creditedCashback = Math.round(rawCashback * 100) / 100; // ২ দশমিক স্থান পর্যন্ত
+          creditedCashback = Math.round(rawCashback * 100) / 100;
 
           if (creditedCashback > 0) {
             updateData.cashbackAmount = creditedCashback;
@@ -93,6 +100,59 @@ export async function PATCH(req) {
             );
           }
         }
+
+        // ২. কর্পোরেট রেফারেল অর্ডার কমিশন + মাইলস্টোন এক্সট্রা % বোনাস
+        if (
+          !order.isReferralCommissionCredited &&
+          customer?.referredBy &&
+          refSetting?.isReferralActive &&
+          platformCommission > 0
+        ) {
+          const referrer = await User.findById(customer.referredBy)
+            .select("achievedMilestones")
+            .lean();
+
+          if (referrer) {
+            let totalRefPercent = Number(refSetting.orderCommissionPercent || 0);
+
+            // রেফারার যদি কোনো মাইলস্টোন অর্জন করে থাকে, সর্বোচ্চ অর্জিত মাইলস্টোনের এক্সট্রা % যোগ হবে
+            if (
+              Array.isArray(referrer.achievedMilestones) &&
+              referrer.achievedMilestones.length > 0 &&
+              Array.isArray(refSetting.milestones)
+            ) {
+              const unlocked = refSetting.milestones.filter((m) =>
+                referrer.achievedMilestones.includes(m.pairCount)
+              );
+              if (unlocked.length > 0) {
+                const maxExtraPercent = Math.max(
+                  ...unlocked.map((m) => Number(m.bonusAmountOrPercent || 0))
+                );
+                totalRefPercent += maxExtraPercent;
+              }
+            }
+
+            if (totalRefPercent > 0) {
+              creditedReferralBonus =
+                Math.round(((platformCommission * totalRefPercent) / 100) * 100) / 100;
+
+              if (creditedReferralBonus > 0) {
+                updateData.referralCommissionAmount = creditedReferralBonus;
+                updateData.isReferralCommissionCredited = true;
+
+                await User.updateOne(
+                  { _id: customer.referredBy },
+                  {
+                    $inc: {
+                      walletBalance: creditedReferralBonus,
+                      totalReferralEarned: creditedReferralBonus,
+                    },
+                  }
+                );
+              }
+            }
+          }
+        }
       }
     }
 
@@ -101,18 +161,21 @@ export async function PATCH(req) {
       { $set: updateData }
     );
 
-    // অডিট লগে রাইডারের স্ট্যাটাস পরিবর্তনের রেকর্ড সেভ করা
+    // অডিট লগে রাইডারের স্ট্যাটাস ও বোনাস রেকর্ড সেভ করা
     await recordAuditLog({
       admin: rider,
       actionType: "ORDER_STATUS",
       targetId: order.orderId || orderId,
       description: `রাইডার (${rider.name || "Rider"}) অর্ডার #${order.orderId || orderId}-এর ডেলিভারি স্ট্যাটাস '${deliveryStatus}' করেছেন।${
         creditedCashback > 0 ? ` (কাস্টমার ক্যাশব্যাক: +৳${creditedCashback})` : ""
+      }${
+        creditedReferralBonus > 0 ? ` (রেফারেল কমিশন: +৳${creditedReferralBonus})` : ""
       }`,
       metadata: {
         oldStatus: order.deliveryStatus,
         newStatus: deliveryStatus,
         creditedCashback,
+        creditedReferralBonus,
       },
     });
 
@@ -121,6 +184,7 @@ export async function PATCH(req) {
         success: true,
         message: "ডেলিভারি স্ট্যাটাস আপডেট হয়েছে",
         cashbackAmount: creditedCashback,
+        referralCommissionAmount: creditedReferralBonus,
       },
       { status: 200 }
     );

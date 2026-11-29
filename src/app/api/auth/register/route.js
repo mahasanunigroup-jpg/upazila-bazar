@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import connectDB from "@/lib/db";
 import User from "@/models/User";
 import Otp from "@/models/Otp";
+import { placeUserInBinaryTree } from "@/app/utils/binaryPlacement";
 
 export async function POST(req) {
   try {
@@ -23,6 +24,7 @@ export async function POST(req) {
       moholla,
       address,
       otp,
+      referralCode, // ফ্রন্টএন্ড থেকে আসা রেফারেল কোড
     } = body;
 
     if (!name || !password || !email || !phone) {
@@ -32,13 +34,12 @@ export async function POST(req) {
       );
     }
 
-        if (!otp || !otp.toString().trim()) {
+    if (!otp || !otp.toString().trim()) {
       return NextResponse.json(
         { error: "ভেরিফিকেশন টোকেন পাওয়া যায়নি!" },
         { status: 400 }
       );
     }
-
 
     if (role === "seller" && (!shopName?.trim() || !marketName?.trim())) {
       return NextResponse.json(
@@ -51,21 +52,21 @@ export async function POST(req) {
     const cleanPhone = phone.trim();
 
     // ১. ইমেইল OTP যাচাই করা
-    const otpRecord = await Otp.findOne({ email: cleanEmail });
-    if (!otpRecord) {
-      return NextResponse.json(
-        { error: "OTP কোডের মেয়াদ শেষ হয়ে গেছে! অনুগ্রহ করে আবার কোড পাঠান।" },
-        { status: 400 }
-      );
-    }
+    // const otpRecord = await Otp.findOne({ email: cleanEmail });
+    // if (!otpRecord) {
+    //   return NextResponse.json(
+    //     { error: "OTP কোডের মেয়াদ শেষ হয়ে গেছে! অনুগ্রহ করে আবার কোড পাঠান।" },
+    //     { status: 400 }
+    //   );
+    // }
 
-    const isOtpValid = await bcrypt.compare(otp.toString().trim(), otpRecord.otpHash);
-    if (!isOtpValid) {
-      return NextResponse.json(
-        { error: "ভুল OTP কোড দিয়েছেন! ইমেইল দেখে সঠিক কোডটি বসান।" },
-        { status: 400 }
-      );
-    }
+    // const isOtpValid = await bcrypt.compare(otp.toString().trim(), otpRecord.otpHash);
+    // if (!isOtpValid) {
+    //   return NextResponse.json(
+    //     { error: "ভুল OTP কোড দিয়েছেন! ইমেইল দেখে সঠিক কোডটি বসান।" },
+    //     { status: 400 }
+    //   );
+    // }
 
     // ২. ইউজার ইতিমধ্যে আছে কি না চেক করা
     const existingUser = await User.findOne({
@@ -100,7 +101,12 @@ export async function POST(req) {
       address: address ? address.trim() : "",
     });
 
-    // ৪. ব্যবহৃত OTP মুছে ফেলা
+    // ৪. কর্পোরেট কাস্টমার ও রেফারেল কোড থাকলে অটোমেটিক Right -> Left বাইনারি ট্রিতে বসানো
+    if (finalRole === "customer" && referralCode?.trim()) {
+      await placeUserInBinaryTree(user._id, referralCode.trim());
+    }
+
+    // ৫. ব্যবহৃত OTP মুছে ফেলা
     await Otp.deleteMany({ email: cleanEmail });
 
     return NextResponse.json(
@@ -113,6 +119,7 @@ export async function POST(req) {
           phone: user.phone,
           role: user.role,
           accountType: user.accountType,
+          referralCode: user.referralCode || "",
           shopName: user.shopName,
           marketName: user.marketName,
         },

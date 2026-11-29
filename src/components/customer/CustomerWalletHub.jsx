@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
+
 import {
   ArrowLeft,
   Gift,
@@ -272,6 +273,24 @@ export default function CustomerWalletHub({
           </div>
         </div>
       </div>
+
+      <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/30 flex items-center gap-3.5 print:border-gray-300 print:bg-white">
+        <div className="p-3 rounded-xl bg-emerald-100 text-emerald-600 shrink-0 print:hidden">
+          <Gift className="w-6 h-6" />
+        </div>
+        <div>
+          <p className="text-xs sm:text-sm font-medium text-gray-500">
+            নির্বাচিত সময়ে ক্যাশব্যাক (আয়)
+          </p>
+          <p className="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-0.5">
+            +৳{periodCashback.toLocaleString("bn-BD")}
+          </p>
+          <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 print:text-gray-600">
+            প্ল্যাটফর্ম কমিশন শেয়ার ({cashbackPercent.toLocaleString("bn-BD")}%)
+          </p>
+        </div>
+      </div>
+
 
       {/* নিচের লেনদেন ও অর্ডার রিপোর্ট টেবিল */}
 
