@@ -81,6 +81,8 @@ const userSchema = new mongoose.Schema(
     rightCount: { type: Number, default: 0, min: 0 }, // ডান পাশের মোট রেফারেল সংখ্যা
     achievedMilestones: { type: [Number], default: [] }, // অর্জিত মাইলস্টোন পেয়ার (যেমন:)
     totalReferralEarned: { type: Number, default: 0, min: 0 }, // মোট রেফারেল আয় ট্র্যাকিং
+    isReferralFrozen: { type: Boolean, default: false },
+
 
     customId: { type: String, unique: true, sparse: true },
     shopName: { type: String, default: "" },

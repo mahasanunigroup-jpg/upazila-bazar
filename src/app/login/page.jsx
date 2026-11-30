@@ -111,6 +111,14 @@ export default function Login() {
             }
             required
           />
+          <div className="flex justify-end -mt-2">
+            <Link
+              href="/forgot-password"
+              className="text-xs font-semibold text-gray-500 hover:text-orange-600 transition"
+            >
+              পাসওয়ার্ড ভুলে গেছেন?
+            </Link>
+          </div>
           <button
             type="submit"
             disabled={loading}

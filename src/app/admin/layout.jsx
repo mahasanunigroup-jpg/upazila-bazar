@@ -130,6 +130,12 @@ async function ProtectedAdminWrapper({ children }) {
               >
                 🎁 ক্যাশব্যাক কন্ট্রোল
               </Link>
+              <Link
+                href="/admin/referral-settings"
+                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
+              >
+                🤝 রেফারেল নেটওয়ার্ক
+              </Link>
 
               <Link
                 href="/admin/settings"

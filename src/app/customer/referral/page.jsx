@@ -4,34 +4,114 @@ import { redirect } from "next/navigation";
 import { jwtVerify } from "jose";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import mongoose from "mongoose";
 import connectDB from "@/lib/db";
 import User from "@/models/User";
+import Order from "@/models/Order";
 import CustomerTopBar from "@/components/customer/CustomerTopBar";
 import CustomerReferralCard from "@/components/customer/CustomerReferralCard";
 import BinaryTreeView from "@/components/customer/BinaryTreeView";
 
-async function getChainList(startUserId) {
-  const list = [];
-  let currentId = startUserId;
-  let safety = 0;
+async function buildFastChains(rootUser) {
+  const selectFields =
+    "name phone referralCode referredBy rightChild rightCount leftCount createdAt biodata.avatar";
 
-  while (currentId && safety < 50) {
-    const member = await User.findById(currentId)
-      .select("name referralCode rightChild biodata.avatar")
-      .lean();
-    if (!member) break;
+  const allRelated = await User.find({
+    $or: [
+      { referredBy: rootUser._id },
+      { _id: { $in: [rootUser.rightChild, rootUser.leftChild].filter(Boolean) } },
+    ],
+  })
+    .select(selectFields)
+    .lean();
 
-    list.push({
-      id: member._id.toString(),
-      name: member.name,
-      avatar: member.biodata?.avatar || "",
-      referralCode: member.referralCode || "",
-    });
+  const userMap = new Map(allRelated.map((u) => [u._id.toString(), u]));
 
-    currentId = member.rightChild || null;
-    safety++;
+  const traverse = async (startId, sideLabel) => {
+    const list = [];
+    let currentId = startId ? startId.toString() : null;
+    let safety = 0;
+
+    while (currentId && safety < 100) {
+      let member = userMap.get(currentId);
+      if (!member) {
+        member = await User.findById(currentId).select(selectFields).lean();
+      }
+      if (!member) break;
+
+      list.push({
+        id: member._id.toString(),
+        name: member.name,
+        phone: member.phone || "",
+        avatar: member.biodata?.avatar || "",
+        referralCode: member.referralCode || "",
+        side: sideLabel,
+        serialNo: safety + 1,
+        rightCount: Number(member.rightCount || 0),
+        leftCount: Number(member.leftCount || 0),
+        joinedAt: member.createdAt ? new Date(member.createdAt).toISOString() : null,
+        commissionEarned: 0,
+        deliveredOrders: 0,
+      });
+
+      currentId = member.rightChild ? member.rightChild.toString() : null;
+      safety++;
+    }
+    return list;
+  };
+
+  const [rightChain, leftChain] = await Promise.all([
+    traverse(rootUser.rightChild, "ডান (Right)"),
+    traverse(rootUser.leftChild, "বাম (Left)"),
+  ]);
+
+  // ১টি সুপার-ফাস্ট Aggregate কুয়েরিতে প্রতিটি সদস্যের অর্ডার ও কমিশন বের করা
+  const allMemberIds = [...rightChain, ...leftChain].map((m) => m.id);
+
+  if (allMemberIds.length > 0) {
+    const objectIds = allMemberIds
+      .filter((id) => mongoose.Types.ObjectId.isValid(id))
+      .map((id) => new mongoose.Types.ObjectId(id));
+
+    const stats = await Order.aggregate([
+      {
+        $match: {
+          customerId: { $in: [...objectIds, ...allMemberIds] },
+          $or: [
+            { isReferralCommissionCredited: true },
+            { referralCommissionAmount: { $gt: 0 } },
+          ],
+        },
+      },
+      {
+        $group: {
+          _id: { $toString: "$customerId" },
+          totalCommission: { $sum: { $ifNull: ["$referralCommissionAmount", 0] } },
+          orderCount: { $sum: 1 },
+        },
+      },
+    ]);
+
+    const statsMap = new Map(
+      stats.map((s) => [
+        s._id,
+        {
+          totalCommission: Math.round(s.totalCommission * 100) / 100,
+          orderCount: s.orderCount,
+        },
+      ])
+    );
+
+    for (const m of [...rightChain, ...leftChain]) {
+      const st = statsMap.get(m.id);
+      if (st) {
+        m.commissionEarned = st.totalCommission;
+        m.deliveredOrders = st.orderCount;
+      }
+    }
   }
-  return list;
+
+  return { rightChain, leftChain };
 }
 
 async function ReferralContent() {
@@ -50,7 +130,9 @@ async function ReferralContent() {
 
   await connectDB();
   const user = await User.findById(userId)
-    .select("name role accountType referralCode rightCount leftCount totalReferralEarned rightChild leftChild biodata.avatar")
+    .select(
+      "name role accountType referralCode rightCount leftCount totalReferralEarned rightChild leftChild biodata.avatar"
+    )
     .lean();
 
   if (!user || user.role !== "customer") redirect("/login");
@@ -60,10 +142,16 @@ async function ReferralContent() {
     await User.updateOne({ _id: user._id }, { $set: { referralCode: user.referralCode } });
   }
 
-  const [rightChain, leftChain] = await Promise.all([
-    getChainList(user.rightChild),
-    getChainList(user.leftChild),
-  ]);
+  const { rightChain, leftChain } = await buildFastChains(user);
+
+  const actualRight = rightChain.length;
+  const actualLeft = leftChain.length;
+  if (actualRight !== (user.rightCount || 0) || actualLeft !== (user.leftCount || 0)) {
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { rightCount: actualRight, leftCount: actualLeft } }
+    );
+  }
 
   const treeData = {
     root: {
@@ -80,8 +168,8 @@ async function ReferralContent() {
     role: user.role,
     accountType: user.accountType || "corporate",
     referralCode: user.referralCode,
-    rightCount: Number(user.rightCount || 0),
-    leftCount: Number(user.leftCount || 0),
+    rightCount: actualRight,
+    leftCount: actualLeft,
     totalReferralEarned: Number(user.totalReferralEarned || 0),
   };
 
@@ -106,7 +194,13 @@ async function ReferralContent() {
 
 export default function CustomerReferralPage() {
   return (
-    <Suspense fallback={<div className="p-6 max-w-5xl mx-auto"><div className="h-64 rounded-xl bg-gray-100 animate-pulse" /></div>}>
+    <Suspense
+      fallback={
+        <div className="p-6 max-w-5xl mx-auto">
+          <div className="h-64 rounded-xl bg-gray-100 animate-pulse" />
+        </div>
+      }
+    >
       <ReferralContent />
     </Suspense>
   );

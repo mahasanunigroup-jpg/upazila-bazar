@@ -18,7 +18,7 @@ async function verifyRider() {
     const { payload } = await jwtVerify(token, secret);
     if (payload.role !== "rider" && payload.role !== "admin") return null;
     return payload;
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -35,7 +35,7 @@ export async function PATCH(req) {
 
     await connectDB();
 
-    const order = await Order.findOne({ _id: orderId, riderId: riderId }).lean();
+    const order = await Order.findOne({ _id: orderId, riderId }).lean();
     if (!order) {
       return NextResponse.json({ error: "অর্ডারটি পাওয়া যায়নি" }, { status: 404 });
     }
@@ -48,7 +48,6 @@ export async function PATCH(req) {
       updateData.status = "delivered";
       updateData.paymentStatus = "Paid";
 
-      // কাস্টমার, গ্লোবাল ক্যাশব্যাক সেটিং এবং রেফারেল সেটিং প্যারালালভাবে আনা
       if (order.customerId) {
         const [customer, setting, refSetting] = await Promise.all([
           User.findById(order.customerId).select("role accountType referredBy").lean(),
@@ -56,7 +55,6 @@ export async function PATCH(req) {
           ReferralSettings.findOne().lean(),
         ]);
 
-        // পণ্যের আসল মূল্য ও প্ল্যাটফর্ম কমিশন হিসাব (ক্যাশব্যাক ও রেফারেল উভয়ের জন্য)
         const itemsSubtotal =
           Array.isArray(order.items) && order.items.length > 0
             ? order.items.reduce(
@@ -77,13 +75,11 @@ export async function PATCH(req) {
 
         if (
           !order.isCashbackCredited &&
-          customer &&
-          customer.role === "customer" &&
+          customer?.role === "customer" &&
           isCashbackEnabled &&
           sharePercent > 0
         ) {
-          const rawCashback = (platformCommission * sharePercent) / 100;
-          creditedCashback = Math.round(rawCashback * 100) / 100;
+          creditedCashback = Math.round(((platformCommission * sharePercent) / 100) * 100) / 100;
 
           if (creditedCashback > 0) {
             updateData.cashbackAmount = creditedCashback;
@@ -101,7 +97,7 @@ export async function PATCH(req) {
           }
         }
 
-        // ২. কর্পোরেট রেফারেল অর্ডার কমিশন + মাইলস্টোন এক্সট্রা % বোনাস
+        // ২. কর্পোরেট রেফারেল অর্ডার কমিশন + মাইলস্টোন বোনাস (লক/ফ্রিজ করা থাকলে জমা হবে না)
         if (
           !order.isReferralCommissionCredited &&
           customer?.referredBy &&
@@ -109,13 +105,12 @@ export async function PATCH(req) {
           platformCommission > 0
         ) {
           const referrer = await User.findById(customer.referredBy)
-            .select("achievedMilestones")
+            .select("achievedMilestones isReferralFrozen")
             .lean();
 
-          if (referrer) {
+          if (referrer && !referrer.isReferralFrozen) {
             let totalRefPercent = Number(refSetting.orderCommissionPercent || 0);
 
-            // রেফারার যদি কোনো মাইলস্টোন অর্জন করে থাকে, সর্বোচ্চ অর্জিত মাইলস্টোনের এক্সট্রা % যোগ হবে
             if (
               Array.isArray(referrer.achievedMilestones) &&
               referrer.achievedMilestones.length > 0 &&
@@ -156,12 +151,8 @@ export async function PATCH(req) {
       }
     }
 
-    await Order.updateOne(
-      { _id: orderId, riderId: riderId },
-      { $set: updateData }
-    );
+    await Order.updateOne({ _id: orderId, riderId }, { $set: updateData });
 
-    // অডিট লগে রাইডারের স্ট্যাটাস ও বোনাস রেকর্ড সেভ করা
     await recordAuditLog({
       admin: rider,
       actionType: "ORDER_STATUS",
