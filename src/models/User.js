@@ -72,17 +72,36 @@ const userSchema = new mongoose.Schema(
 
     // বাইনারি রেফারেল ও মাইলস্টোন সিস্টেম (কর্পোরেট কাস্টমারদের জন্য)
     referralCode: { type: String, unique: true, sparse: true, index: true }, // যেমন: UB-849201
-    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true }, // স্পন্সর
-    parentId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null }, // ট্রিতে যার নিচে বসেছে
+    referredBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+      index: true,
+    }, // স্পন্সর
+    parentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    }, // ট্রিতে যার নিচে বসেছে
     position: { type: String, enum: ["right", "left", null], default: null }, // ডানে নাকি বামে
-    leftChild: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
-    rightChild: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    leftChild: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    rightChild: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
     leftCount: { type: Number, default: 0, min: 0 }, // বাম পাশের মোট রেফারেল সংখ্যা
     rightCount: { type: Number, default: 0, min: 0 }, // ডান পাশের মোট রেফারেল সংখ্যা
     achievedMilestones: { type: [Number], default: [] }, // অর্জিত মাইলস্টোন পেয়ার (যেমন:)
     totalReferralEarned: { type: Number, default: 0, min: 0 }, // মোট রেফারেল আয় ট্র্যাকিং
-    isReferralFrozen: { type: Boolean, default: false },
-
+    isReferralFrozen: {
+      type: Boolean,
+      default: false,
+    },
 
     customId: { type: String, unique: true, sparse: true },
     shopName: { type: String, default: "" },
@@ -135,7 +154,11 @@ const userSchema = new mongoose.Schema(
 // কর্পোরেট কাস্টমার তৈরি হওয়ার আগে অটো ইউনিক referralCode জেনারেট করা
 // কর্পোরেট কাস্টমার তৈরি হওয়ার আগে অটো ইউনিক referralCode জেনারেট করা
 userSchema.pre("save", async function () {
-  if (!this.referralCode && this.role === "customer" && this.accountType === "corporate") {
+  if (
+    !this.referralCode &&
+    this.role === "customer" &&
+    this.accountType === "corporate"
+  ) {
     let isUnique = false;
     let digits = 3; // প্রথমে ৩ ডিজিট (UB100 - UB999) দিয়ে শুরু করবে
     let attempts = 0;
@@ -144,7 +167,11 @@ userSchema.pre("save", async function () {
       const min = Math.pow(10, digits - 1);
       const max = Math.pow(10, digits) - 1;
       const code = `UB${Math.floor(min + Math.random() * (max - min + 1))}`;
-      const existing = await mongoose.models.User.findOne({ referralCode: code }).select("_id").lean();
+      const existing = await mongoose.models.User.findOne({
+        referralCode: code,
+      })
+        .select("_id")
+        .lean();
       if (!existing) {
         this.referralCode = code;
         isUnique = true;
@@ -154,7 +181,6 @@ userSchema.pre("save", async function () {
     }
   }
 });
-
 
 userSchema.index({
   role: 1,
