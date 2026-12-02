@@ -93,4 +93,12 @@ body {
   }
 }
 
+/* স্ক্রল কাজ করবে কিন্তু মোটা স্ক্রলবার দেখাবে না */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 

@@ -1,13 +1,12 @@
-// src/app/admin/layout.jsx
 import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { verifyAdmin } from "@/lib/adminAuth";
 import { ROLE_ROUTES } from "@/utils/roleRedirect";
 import SecurityAlertBanner from "@/components/admin/SecurityAlertBanner";
 import ImpersonateBanner from "@/components/admin/ImpersonateBanner";
 import AdminLogoutButton from "@/components/admin/AdminLogoutButton";
+import AdminNavMenu from "@/components/admin/AdminNavMenu";
 import NotificationBell from "@/components/NotificationBell";
 
 const ROLE_LABELS = {
@@ -21,148 +20,61 @@ const ROLE_LABELS = {
 
 async function ProtectedAdminWrapper({ children }) {
   const admin = await verifyAdmin();
-  if (!admin) {
-    redirect("/unauthorized");
-  }
+  if (!admin) redirect("/unauthorized");
 
   const cookieStore = await cookies();
   const isImpersonating = Boolean(cookieStore.get("super_admin_token")?.value);
-
   const isSuper = admin.role === "super_admin" || admin.role === "admin";
-  const myDashboardLink = ROLE_ROUTES[admin.role] || "/admin";
+  const areaText = admin.union || admin.upazila || admin.district || admin.division;
+
+  const navItems = [
+    { href: ROLE_ROUTES[admin.role] || "/admin", icon: "📊", label: isSuper ? "ওভারভিউ ও রিপোর্ট" : "আমার ড্যাশবোর্ড" },
+    { href: "/admin/users", icon: "👥", label: isSuper ? "ইউজার, সেলার ও রাইডার" : "অধীনস্থ অ্যাডমিন ও সেলার" },
+    { href: "/admin/orders", icon: "📦", label: isSuper ? "সব অর্ডার মনিটর" : "এলাকার অর্ডারসমূহ" },
+    { href: "/admin/products", icon: "🛍️", label: "পণ্য মডারেশন" },
+    { href: "/admin/finance", icon: "💰", label: "আয় ও কমিশন হিসাব" },
+    { href: "/admin/rider-cash", icon: "🛵", label: "রাইডার ক্যাশ গ্রহণ" },
+    { href: "/admin/referral-settings", icon: "🤝", label: "রেফারেল নেটওয়ার্ক" },
+        ...(isSuper
+      ? [
+          { href: "/admin/service-areas", icon: "🗺️", label: "সার্ভিস এরিয়া কন্ট্রোল" },
+          { href: "/admin/withdrawals", icon: "💸", label: "পেআউট রিকোয়েস্ট" },
+          { href: "/admin/audit-logs", icon: "🕵️", label: "অ্যাক্টিভিটি ও অডিট লগ" },
+          { href: "/admin/transactions", icon: "📑", label: "মাস্টার লেনদেন লেজার" },
+          { href: "/admin/cashback-settings", icon: "🎁", label: "ক্যাশব্যাক কন্ট্রোল" },
+          { href: "/admin/settings", icon: "⚙️", label: "সাইট সেটিংস" },
+        ]
+      : []),
+
+  ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row">
-      {/* সাইডবার নেভিগেশন */}
-      <aside className="w-full md:w-64 bg-slate-900 text-white flex-shrink-0">
-        <div className="p-5 border-b border-slate-800 flex items-center justify-between gap-2">
-          <div>
-            <h2 className="text-lg font-bold text-emerald-400">
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row">
+      <aside className="w-full md:w-64 bg-slate-950 text-white flex-shrink-0 border-b md:border-b-0 md:border-r border-slate-800 shadow-lg z-30">
+        <div className="p-4 sm:p-5 flex items-center justify-between gap-2 bg-gradient-to-r from-slate-950 to-slate-900">
+          <div className="min-w-0">
+            <h2 className="text-base sm:text-lg font-extrabold text-emerald-400 tracking-tight flex items-center gap-1.5">
               🛡️ {ROLE_LABELS[admin.role] || "অ্যাডমিন প্যানেল"}
             </h2>
-            <p className="text-xs text-slate-400 mt-1">লগইন: {admin.name}</p>
-            {(admin.division ||
-              admin.district ||
-              admin.upazila ||
-              admin.union) && (
-              <p className="text-xs text-emerald-400/90 mt-0.5">
-                এলাকা:{" "}
-                {admin.union ||
-                  admin.upazila ||
-                  admin.district ||
-                  admin.division}
-              </p>
-            )}
+            <div className="flex flex-wrap items-center gap-1.5 mt-1.5 text-[11px]">
+              <span className="px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-slate-300">
+                লগইন: <strong className="text-white">{admin.name}</strong>
+              </span>
+              {areaText && (
+                <span className="px-2 py-0.5 rounded-md bg-emerald-950/90 border border-emerald-800/60 text-emerald-300 truncate max-w-[190px]">
+                  📍 {areaText}
+                </span>
+              )}
+            </div>
           </div>
-          {/* 🔔 নোটিফিকেশন বেল */}
           <NotificationBell />
         </div>
 
-        <nav className="p-4 flex md:flex-col gap-2 overflow-x-auto text-sm">
-          <Link
-            href={myDashboardLink}
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            📊 {isSuper ? "ওভারভিউ ও রিপোর্ট" : "আমার ড্যাশবোর্ড"}
-          </Link>
-
-          <Link
-            href="/admin/users"
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            👥 {isSuper ? "ইউজার, সেলার ও রাইডার" : "অধীনস্থ অ্যাডমিন ও সেলার"}
-          </Link>
-
-          <Link
-            href="/admin/orders"
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            📦 {isSuper ? "সব অর্ডার মনিটর" : "এলাকার অর্ডারসমূহ"}
-          </Link>
-
-          <Link
-            href="/admin/products"
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            🛍️ পণ্য মডারেশন
-          </Link>
-
-          <Link
-            href="/admin/finance"
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            💰 আয় ও কমিশন হিসাব
-          </Link>
-
-          {/* নতুন যুক্ত করা পেআউট রিকোয়েস্ট মেনু */}
-
-          <Link
-            href="/admin/rider-cash"
-            className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-          >
-            🛵 রাইডার ক্যাশ গ্রহণ
-          </Link>
-
-          {isSuper && (
-            <>
-              <Link
-                href="/admin/withdrawals"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                💸 পেআউট রিকোয়েস্ট
-              </Link>
-              <Link
-                href="/admin/audit-logs"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                🕵️ অ্যাক্টিভিটি ও অডিট লগ
-              </Link>
-              <Link
-                href="/admin/transactions"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                📑 মাস্টার লেনদেন লেজার
-              </Link>
-
-              <Link
-                href="/admin/cashback-settings"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                🎁 ক্যাশব্যাক কন্ট্রোল
-              </Link>
-              <Link
-                href="/admin/referral-settings"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                🤝 রেফারেল নেটওয়ার্ক
-              </Link>
-
-              <Link
-                href="/admin/settings"
-                className="px-3.5 py-2.5 rounded-lg hover:bg-slate-800 transition whitespace-nowrap"
-              >
-                ⚙️ সাইট সেটিংস
-              </Link>
-            </>
-          )}
-
-          <Link
-            href="/"
-            className="px-3.5 py-2.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition whitespace-nowrap md:mt-6"
-          >
-            ← মূল সাইটে ফিরুন
-          </Link>
-
-          {/* 🚪 লগআউট বাটন */}
-          <AdminLogoutButton />
-        </nav>
+        <AdminNavMenu navItems={navItems} logoutSlot={<AdminLogoutButton />} />
       </aside>
 
-      {/* মেইন কন্টেন্ট এরিয়া */}
       <main className="flex-1 min-w-0 w-full p-3 sm:p-5 md:p-8 max-w-7xl mx-auto overflow-x-hidden">
-        {isImpersonating && (
-          <ImpersonateBanner targetName={admin.name} targetRole={admin.role} />
-        )}
+        {isImpersonating && <ImpersonateBanner targetName={admin.name} targetRole={admin.role} />}
         <SecurityAlertBanner />
         {children}
       </main>
@@ -174,7 +86,7 @@ export default function AdminLayout({ children }) {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-gray-50 text-gray-600">
+        <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-600 text-sm font-medium">
           অ্যাডমিন সিকিউরিটি যাচাই হচ্ছে...
         </div>
       }
