@@ -6,6 +6,9 @@ import connectDB from "@/lib/db";
 import Order from "@/models/Order";
 import Product from "@/models/Product";
 import User from "@/models/User";
+import { checkServiceArea } from "@/lib/checkServiceArea";
+import { getAutoDivision } from "@/utils/bdDivisionMap";
+
 
 function extractNumber(val) {
   if (typeof val === "number") return val;
@@ -125,14 +128,21 @@ export async function GET() {
       };
     });
 
+        const cookieStore = await cookies();
+    const isSuperAdmin =
+      Boolean(cookieStore.get("super_admin_token")?.value) ||
+      ["super_admin", "admin"].includes(customerDoc?.role);
+
     return NextResponse.json(
       {
         success: true,
+        isSuperAdmin,
         orders: formattedOrders,
         customer: customerDoc ? JSON.parse(JSON.stringify(customerDoc)) : null,
       },
       { status: 200 }
     );
+
   } catch (error) {
     console.error("Fetch Orders Error:", error);
     return NextResponse.json(
@@ -153,6 +163,8 @@ export async function POST(req) {
       district = "কিশোরগঞ্জ",
       upazila = "ভৈরব",
       customer_address,
+      division = "",
+       union = "",
       delivery_charge = 0,
       payment_method = "Cash on Delivery",
       useWallet = false,
@@ -161,6 +173,20 @@ export async function POST(req) {
     if (!items || items.length === 0) {
       return NextResponse.json({ error: "আপনার কার্ট খালি রয়েছে" }, { status: 400 });
     }
+
+        // এরিয়া-ভিত্তিক সার্ভিস ON/OFF যাচাই (ওয়ালেট কর্তনের আগেই চেক করা)
+    const resolvedDivision = division || (district ? getAutoDivision(district) : "");
+    const areaCheck = await checkServiceArea({
+      division: resolvedDivision,
+      district,
+      upazila,
+      union,
+    });
+
+    if (!areaCheck.allowed) {
+      return NextResponse.json({ error: areaCheck.message }, { status: 403 });
+    }
+
 
     const user = await getUserFromCookie();
     const customerId = user ? user.userId || user.id || user._id || user.sub : null;

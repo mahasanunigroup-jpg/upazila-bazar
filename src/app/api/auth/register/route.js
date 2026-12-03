@@ -4,6 +4,8 @@ import connectDB from "@/lib/db";
 import User from "@/models/User";
 import Otp from "@/models/Otp";
 import { placeUserInBinaryTree } from "@/app/utils/binaryPlacement";
+import { checkServiceArea } from "@/lib/checkServiceArea";
+import { getAutoDivision } from "@/utils/bdDivisionMap";
 
 export async function POST(req) {
   try {
@@ -18,13 +20,14 @@ export async function POST(req) {
       role,
       shopName,
       marketName,
+      division,
       district,
       upazila,
       union,
       moholla,
       address,
       otp,
-      referralCode, // ফ্রন্টএন্ড থেকে আসা রেফারেল কোড
+      referralCode,
     } = body;
 
     if (!name || !password || !email || !phone) {
@@ -48,27 +51,22 @@ export async function POST(req) {
       );
     }
 
+    // এরিয়া-ভিত্তিক সার্ভিস ON/OFF যাচাই
+    const resolvedDivision = division || (district ? getAutoDivision(district) : "");
+    const areaCheck = await checkServiceArea({
+      division: resolvedDivision,
+      district: district || "",
+      upazila: upazila || "",
+      union: union || "",
+    });
+
+    if (!areaCheck.allowed) {
+      return NextResponse.json({ error: areaCheck.message }, { status: 403 });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
     const cleanPhone = phone.trim();
 
-    // ১. ইমেইল OTP যাচাই করা
-    // const otpRecord = await Otp.findOne({ email: cleanEmail });
-    // if (!otpRecord) {
-    //   return NextResponse.json(
-    //     { error: "OTP কোডের মেয়াদ শেষ হয়ে গেছে! অনুগ্রহ করে আবার কোড পাঠান।" },
-    //     { status: 400 }
-    //   );
-    // }
-
-    // const isOtpValid = await bcrypt.compare(otp.toString().trim(), otpRecord.otpHash);
-    // if (!isOtpValid) {
-    //   return NextResponse.json(
-    //     { error: "ভুল OTP কোড দিয়েছেন! ইমেইল দেখে সঠিক কোডটি বসান।" },
-    //     { status: 400 }
-    //   );
-    // }
-
-    // ২. ইউজার ইতিমধ্যে আছে কি না চেক করা
     const existingUser = await User.findOne({
       $or: [{ email: cleanEmail }, { phone: cleanPhone }],
     }).lean();
@@ -84,7 +82,6 @@ export async function POST(req) {
     const finalMarket = (marketName || moholla || "").trim();
     const finalRole = role || "customer";
 
-    // ৩. নতুন ইউজার তৈরি করা (কাস্টমার হলে কর্পোরেট অ্যাকাউন্ট হিসেবে সেট হবে)
     const user = await User.create({
       name: name.trim(),
       email: cleanEmail,
@@ -94,6 +91,7 @@ export async function POST(req) {
       accountType: finalRole === "customer" ? "corporate" : "regular",
       shopName: finalRole === "seller" ? shopName.trim() : "",
       marketName: finalRole === "seller" ? finalMarket : "",
+      division: resolvedDivision,
       district: district || "",
       upazila: upazila || "",
       union: union || "",
@@ -101,12 +99,10 @@ export async function POST(req) {
       address: address ? address.trim() : "",
     });
 
-    // ৪. কর্পোরেট কাস্টমার ও রেফারেল কোড থাকলে অটোমেটিক Right -> Left বাইনারি ট্রিতে বসানো
     if (finalRole === "customer" && referralCode?.trim()) {
       await placeUserInBinaryTree(user._id, referralCode.trim());
     }
 
-    // ৫. ব্যবহৃত OTP মুছে ফেলা
     await Otp.deleteMany({ email: cleanEmail });
 
     return NextResponse.json(

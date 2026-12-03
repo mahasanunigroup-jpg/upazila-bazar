@@ -191,30 +191,31 @@ export default function ServiceAreasPage() {
               })}
             </div>
 
-            <form
+                       <form
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!customUnion.trim()) return;
                 toggleArea({ div: division, dist: district, upz: upazila, uni: customUnion.trim(), isActive: true });
                 setCustomUnion("");
               }}
-              className="flex gap-2 pt-1.5"
+              className="flex flex-col sm:flex-row gap-2 pt-1"
             >
               <input
                 type="text"
-                placeholder={`তালিকায় নেই এমন এলাকা/পৌরসভা যোগ করুন (যেমন: ${upazila} পৌরসভা)...`}
                 value={customUnion}
                 onChange={(e) => setCustomUnion(e.target.value)}
-                className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-emerald-600"
+                placeholder="তালিকায় নেই এমন এলাকা/ইউনিয়নের নাম লিখুন..."
+                className="w-full min-w-0 flex-1 px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
               />
               <button
                 type="submit"
                 disabled={busy || !customUnion.trim()}
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white font-bold text-xs whitespace-nowrap"
+                className="w-full sm:w-auto shrink-0 px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white transition cursor-pointer"
               >
                 + যোগ ও চালু করুন
               </button>
             </form>
+
           </div>
         )}
       </div>

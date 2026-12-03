@@ -1,4 +1,3 @@
-// src/app/admin/transactions/page.jsx
 import { Suspense } from 'react';
 import { connection } from 'next/server';
 import { redirect } from 'next/navigation';
@@ -16,7 +15,6 @@ export const metadata = {
 async function TransactionsDataLoader() {
   await connection();
 
-  // শুধুমাত্র super_admin এবং admin প্রবেশ করতে পারবে
   const admin = await verifyAdmin();
   if (!admin || (admin.role !== 'super_admin' && admin.role !== 'admin')) {
     redirect('/unauthorized');
@@ -24,18 +22,20 @@ async function TransactionsDataLoader() {
 
   await connectDB();
 
-  // সমান্তরালভাবে (Promise.all) দুটি কালেকশন থেকে দ্রুত ডাটা আনা হচ্ছে
   const [handoverDocs, withdrawalDocs] = await Promise.all([
     CashHandover.find({}).sort({ createdAt: -1 }).lean(),
     Withdrawal.find({}).sort({ createdAt: -1 }).lean(),
   ]);
 
-  // ১. রাইডার -> সেলার ক্যাশ হ্যান্ডওভার লেনদেন ফরম্যাট
   const riderToSellerList = handoverDocs.map((item) => ({
     id: item._id.toString(),
     type: 'COD_HANDOVER',
-    fromName: `${item.riderName} (${item.riderId})`,
-    toName: `${item.sellerName} (${item.sellerId})`,
+    fromName: item.riderName ? `${item.riderName}${item.riderId ? ` (${item.riderId})` : ''}` : 'রাইডার',
+    toName: item.sellerName
+      ? `${item.sellerName}${item.sellerId ? ` (${item.sellerId})` : ''}`
+      : item.verifiedByAdmin
+      ? `অ্যাডমিন (${item.verifiedByAdmin})`
+      : 'উপজেলা বাজার (অফিস)',
     amount: item.amount,
     method: 'নগদ (COD Cash)',
     reference: item.referenceNote || '-',
@@ -50,12 +50,11 @@ async function TransactionsDataLoader() {
     }),
   }));
 
-  // ২. সেলার -> অ্যাডমিন উইথড্রয়াল লেনদেন ফরম্যাট
   const sellerPayoutList = withdrawalDocs.map((item) => ({
     id: item._id.toString(),
     type: 'SELLER_PAYOUT',
     fromName: 'উপজেলা বাজার (Admin)',
-    toName: `সেলার (${item.sellerId})`,
+    toName: `সেলার (${item.sellerId || '—'})`,
     amount: item.amount,
     method: `${item.method} (${item.accountDetails})`,
     reference: item.transactionId ? `TrxID: ${item.transactionId}` : '-',
@@ -70,12 +69,10 @@ async function TransactionsDataLoader() {
     }),
   }));
 
-  // সব লেনদেন একসাথে মিশিয়ে নতুন থেকে পুরনো অনুযায়ী সাজানো হলো
   const allTransactions = [...riderToSellerList, ...sellerPayoutList].sort(
     (a, b) => new Date(b.rawDate) - new Date(a.rawDate)
   );
 
-  // সামারি হিসাব
   const totalCodVerified = handoverDocs
     .filter((i) => i.status === 'admin_verified')
     .reduce((sum, i) => sum + i.amount, 0);

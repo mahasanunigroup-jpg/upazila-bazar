@@ -1,16 +1,19 @@
-// src/components/admin/AdminRiderCashClient.jsx
 'use client';
-
 import { useState } from 'react';
 
+const STATUS_UI = {
+  seller_approved: ['সেলার স্বাক্ষরিত', 'bg-blue-100 text-blue-800'],
+  admin_verified: ['ভেরিফায়েড ও মাইনাসকৃত', 'bg-emerald-100 text-emerald-800'],
+  pending_seller: ['সেলার পেন্ডিং', 'bg-amber-100 text-amber-800'],
+  rejected: ['বাতিল', 'bg-rose-100 text-rose-800'],
+};
+
 export default function AdminRiderCashClient({ initialHandovers, adminName }) {
-  const [handovers, setHandovers] = useState(initialHandovers);
-  const [filter, setFilter] = useState('seller_approved'); // যেগুলো সেলার সিগনেচার দিয়েছে সেগুলো আগে দেখাবে
+  const [handovers, setHandovers] = useState(initialHandovers || []);
+  const [filter, setFilter] = useState('seller_approved');
   const [loadingId, setLoadingId] = useState(null);
 
-  const filteredList = handovers.filter((item) =>
-    filter === 'all' ? true : item.status === filter
-  );
+  const filteredList = handovers.filter((item) => (filter === 'all' ? true : item.status === filter));
 
   const handleAdminVerify = async (handoverId, action) => {
     setLoadingId(handoverId);
@@ -20,129 +23,90 @@ export default function AdminRiderCashClient({ initialHandovers, adminName }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ handoverId, action, adminName }),
       });
-
       const result = await res.json();
       if (result.success) {
         setHandovers((prev) =>
           prev.map((item) =>
             item._id === handoverId
-              ? {
-                  ...item,
-                  status: action === 'admin_verify' ? 'admin_verified' : 'rejected',
-                  verifiedByAdmin: adminName,
-                }
+              ? { ...item, status: action === 'admin_verify' ? 'admin_verified' : 'rejected', verifiedByAdmin: adminName }
               : item
           )
         );
-        alert(result.message);
-      } else {
-        alert(result.message);
       }
+      alert(result.message);
     } finally {
       setLoadingId(null);
     }
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6">
-      <div className="flex flex-wrap gap-2 border-b pb-4 mb-5">
+    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-3.5 sm:p-5 space-y-4">
+      <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5 border-b pb-3.5">
         {[
-          { id: 'seller_approved', label: '✍️ সেলার অ্যাপ্রুভড (ভেরিফিকেশন বাকি)' },
-          { id: 'pending_seller', label: '⏳ সেলারের সিগনেচার বাকি' },
-          { id: 'admin_verified', label: '✅ ভেরিফায়েড ও মাইনাসকৃত' },
-          { id: 'all', label: '📋 সব' },
-        ].map((tab) => (
+          ['seller_approved', '✍️ সেলার অ্যাপ্রুভড'],
+          ['pending_seller', '⏳ সিগনেচার বাকি'],
+          ['admin_verified', '✅ ভেরিফায়েড'],
+          ['all', '📋 সব রিকোয়েস্ট'],
+        ].map(([id, label]) => (
           <button
-            key={tab.id}
-            onClick={() => setFilter(tab.id)}
-            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition ${
-              filter === tab.id ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-700'
+            key={id}
+            onClick={() => setFilter(id)}
+            className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              filter === id ? 'bg-emerald-600 text-white shadow-2xs' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
             }`}
           >
-            {tab.label}
+            {label}
           </button>
         ))}
       </div>
 
-      <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="border-b bg-gray-50 text-xs text-gray-500 uppercase">
-              <th className="py-3 px-4">রাইডার ও সেলার</th>
-              <th className="py-3 px-4">পরিমাণ</th>
-              <th className="py-3 px-4">সেলারের সিগনেচার</th>
-              <th className="py-3 px-4">স্ট্যাটাস</th>
-              <th className="py-3 px-4 text-right">অ্যাডমিন অ্যাকশন</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y text-sm">
-            {filteredList.map((item) => (
-              <tr key={item._id} className="hover:bg-gray-50">
-                <td className="py-3.5 px-4">
-                  <p className="font-semibold text-gray-900">রাইডার: {item.riderName}</p>
-                  <p className="text-xs text-emerald-700 font-medium">সেলার: {item.sellerName}</p>
-                  <p className="text-xs text-gray-400">{item.createdAt}</p>
-                </td>
-                <td className="py-3.5 px-4 font-bold text-gray-900 text-base">৳{item.amount.toLocaleString()}</td>
-                <td className="py-3.5 px-4">
+      {filteredList.length === 0 ? (
+        <p className="text-center py-8 text-xs sm:text-sm text-gray-400 bg-gray-50 rounded-xl border border-dashed">কোনো হ্যান্ডওভার রিকোয়েস্ট নেই।</p>
+      ) : (
+        <div className="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
+          {filteredList.map((item) => {
+            const [stText, stCls] = STATUS_UI[item.status] || [item.status, 'bg-gray-100 text-gray-700'];
+            return (
+              <div key={item._id} className="p-3 sm:px-4 hover:bg-gray-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-gray-900 truncate">রাইডার: {item.riderName}</p>
+                  <p className="text-xs text-emerald-700 font-medium truncate">সেলার: {item.sellerName || 'অফিস / অ্যাডমিন'} • <span className="text-gray-400">{item.createdAt}</span></p>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2.5 sm:gap-4 shrink-0 pt-2 sm:pt-0 border-t sm:border-0 border-gray-100">
                   {item.sellerSignature ? (
-                    <img
-                      src={item.sellerSignature}
-                      alt="Seller Signature"
-                      className="h-12 w-28 object-contain border rounded bg-gray-50 p-1"
-                    />
+                    <img src={item.sellerSignature} alt="Signature" className="h-9 w-20 object-contain border rounded bg-gray-50 p-0.5" />
                   ) : (
-                    <span className="text-xs text-gray-400">সিগনেচার নেই</span>
+                    <span className="text-[11px] text-gray-400">সিগনেচার নেই</span>
                   )}
-                </td>
-                <td className="py-3.5 px-4">
+
+                  <span className="font-extrabold text-gray-900">৳{item.amount.toLocaleString()}</span>
+                  <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${stCls}`}>{stText}</span>
+
                   {item.status === 'seller_approved' && (
-                    <span className="bg-blue-100 text-blue-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                      সেলার স্বাক্ষরিত
-                    </span>
-                  )}
-                  {item.status === 'admin_verified' && (
-                    <span className="bg-emerald-100 text-emerald-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                      ভেরিফায়েড ও মাইনাস হয়েছে
-                    </span>
-                  )}
-                  {item.status === 'pending_seller' && (
-                    <span className="bg-amber-100 text-amber-800 text-xs font-semibold px-2.5 py-1 rounded-full">
-                      সেলার পেন্ডিং
-                    </span>
-                  )}
-                </td>
-                <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                  {item.status === 'seller_approved' ? (
-                    <div className="flex justify-end gap-2">
+                    <div className="flex gap-1.5">
                       <button
                         disabled={loadingId === item._id}
-                        onClick={() => {
-                          if (confirm('সিগনেচার যাচাই করে রাইডারের ব্যালেন্স থেকে টাকা মাইনাস করতে চান?')) {
-                            handleAdminVerify(item._id, 'admin_verify');
-                          }
-                        }}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg"
+                        onClick={() => confirm('সিগনেচার যাচাই করে রাইডারের ব্যালেন্স থেকে টাকা মাইনাস করতে চান?') && handleAdminVerify(item._id, 'admin_verify')}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer"
                       >
                         Approve & মাইনাস
                       </button>
                       <button
                         disabled={loadingId === item._id}
                         onClick={() => handleAdminVerify(item._id, 'reject')}
-                        className="bg-red-50 text-red-600 border border-red-200 text-xs font-semibold px-3 py-1.5 rounded-lg"
+                        className="bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold px-2.5 py-1 rounded-lg cursor-pointer"
                       >
                         Reject
                       </button>
                     </div>
-                  ) : (
-                    <span className="text-xs text-gray-400">—</span>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

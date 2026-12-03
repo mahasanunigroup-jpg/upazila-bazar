@@ -55,46 +55,46 @@ export default function ReferralMemberTable({
     XLSX.writeFile(wb, `referrals-${selectedUnion || selectedUpazila || selectedDistrict || "all"}.xlsx`);
   };
   return (
-    <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3.5">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-3">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-1.5">
               <GitBranch className="w-4 h-4 text-emerald-600" /> সদস্যদের রেফারেল তালিকা ({list.length})
             </h2>
-            <p className="text-[11px] text-slate-500">{isSuperAdmin ? "এলাকা বা নাম দিয়ে খুঁজুন ও রিপোর্ট দেখুন" : "আপনার এলাকার সদস্য তালিকা"}</p>
+            <p className="text-[11px] text-slate-500">{isSuperAdmin ? "এলাকা বা নাম দিয়ে খুঁজুন" : "আপনার এলাকার সদস্য তালিকা"}</p>
           </div>
           {showTable && list.length > 0 && (
-            <button type="button" onClick={() => setShowReport(true)} className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 hover:bg-slate-800 text-white whitespace-nowrap shrink-0">
-              <Eye className="w-3.5 h-3.5" /> রিপোর্ট দেখুন
+            <button type="button" onClick={() => setShowReport(true)} className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-slate-900 text-white shrink-0 cursor-pointer">
+              <Eye className="w-3.5 h-3.5" /> রিপোর্ট
             </button>
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          <select value={status} onChange={(e) => setStatus(e.target.value)} className="flex-1 sm:flex-initial px-2 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none">
+        <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
+          <select value={status} onChange={(e) => setStatus(e.target.value)} className="flex-1 sm:flex-initial px-2 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg">
             <option value="all">সব সদস্য</option>
             <option value="achievers">🏆 মাইলস্টোন জয়ী</option>
             <option value="active">সক্রিয়</option>
             <option value="frozen">লকড</option>
           </select>
-          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="flex-1 sm:flex-initial px-2 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg outline-none">
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="flex-1 sm:flex-initial px-2 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg">
             <option value="earning">সর্বোচ্চ আয়</option>
             <option value="team">সর্বোচ্চ সদস্য</option>
             <option value="latest">সর্বশেষ যোগদান</option>
           </select>
-          <div className="relative w-full sm:w-48">
+          <div className="relative w-full sm:w-44">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input type="text" placeholder="নাম, কোড বা ফোন..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg outline-none focus:border-emerald-600" />
+            <input type="text" placeholder="নাম, কোড বা ফোন..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-8 pr-2 py-1.5 text-xs border border-slate-200 rounded-lg focus:border-emerald-600 outline-none" />
           </div>
         </div>
       </div>
 
       {isSuperAdmin && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-1.5 p-2 bg-slate-50 rounded-lg border border-slate-200">
           <div className="relative col-span-2 md:col-span-1">
-            <Filter className="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <select value={selectedDivision} onChange={(e) => { setSelectedDivision(e.target.value); setSelectedDistrict(""); setSelectedUpazila(""); setSelectedUnion(""); }} className="w-full pl-7 pr-2 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none">
+            <Filter className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select value={selectedDivision} onChange={(e) => { setSelectedDivision(e.target.value); setSelectedDistrict(""); setSelectedUpazila(""); setSelectedUnion(""); }} className="w-full pl-6 pr-1.5 py-1.5 text-xs bg-white border border-slate-200 rounded-md">
               <option value="">বিভাগ</option>
               <option value="ALL">সব বিভাগ</option>
               {divisions.map((d) => <option key={d} value={d}>{d}</option>)}
@@ -105,108 +105,129 @@ export default function ReferralMemberTable({
             [selectedUpazila, (v) => { setSelectedUpazila(v); setSelectedUnion(""); }, `উপজেলা (${upazilas.length})`, upazilas],
             [selectedUnion, setSelectedUnion, `ইউনিয়ন (${unions.length})`, unions],
           ].map(([val, onChange, label, opts]) => (
-            <select key={label} value={val} onChange={(e) => onChange(e.target.value)} className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-md outline-none">
+            <select key={label} value={val} onChange={(e) => onChange(e.target.value)} className="w-full px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-md">
               <option value="">{label}</option>
               {opts.map((o) => <option key={o} value={o}>{o}</option>)}
             </select>
           ))}
-          <button type="button" onClick={onResetFilters} disabled={!hasFilter} className="col-span-2 md:col-span-1 inline-flex items-center justify-center gap-1 py-1.5 text-xs font-bold rounded-md border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 text-slate-700">
+          <button type="button" onClick={onResetFilters} disabled={!hasFilter} className="col-span-2 md:col-span-1 inline-flex items-center justify-center gap-1 py-1.5 text-xs font-bold rounded-md border border-slate-200 bg-white disabled:opacity-40 text-slate-700 cursor-pointer">
             <RotateCcw className="w-3 h-3" /> রিসেট
           </button>
         </div>
       )}
+
       {!showTable ? (
-        <div className="py-6 px-3 text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/50">
+        <div className="py-6 text-center border border-dashed border-slate-200 rounded-lg bg-slate-50/50">
           <MapPin className="w-5 h-5 text-emerald-600 mx-auto mb-1 opacity-80" />
           <p className="text-xs font-semibold text-slate-600">তালিকা দেখতে যেকোনো এলাকা সিলেক্ট করুন</p>
         </div>
-      ) : !list.length ? (
-        <p className="py-6 text-center text-xs text-slate-400">কোনো সদস্য পাওয়া যায়নি।</p>
+      ) : items.length === 0 ? (
+        <p className="py-6 text-center text-xs text-slate-400 border border-dashed rounded-lg">কোনো সদস্য পাওয়া যায়নি</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs block md:table">
-            <thead className="hidden md:table-header-group">
-              <tr className="border-y border-slate-200 text-slate-500 bg-slate-50">
-                <th className="py-2.5 px-3 font-semibold">সদস্য ও র‍্যাংক</th>
-                <th className="py-2.5 px-2 font-semibold">এলাকা</th>
-                <th className="py-2.5 px-2 font-semibold text-center whitespace-nowrap">ডান : বাম</th>
-                <th className="py-2.5 px-2 font-semibold text-right whitespace-nowrap">আয়</th>
-                <th className="py-2.5 px-3 font-semibold text-right">অ্যাকশন</th>
-              </tr>
-            </thead>
-            <tbody className="block md:table-row-group divide-y divide-slate-100 border-t md:border-t-0 border-slate-200">
-              {items.map((r, i) => {
-                const idx = (page - 1) * perPage + i, frozen = Boolean(r.isReferralFrozen), busy = freezingUserId === r._id, sel = selectedUserId === r._id;
-                const badge = getBadge(r, milestones), BadgeIcon = badge?.Icon, earn = getEarn(r);
-                return (
-                  <tr key={r._id} className={`block md:table-row py-3 md:py-0 transition ${sel ? "bg-emerald-50/90" : frozen ? "bg-rose-50/40" : "hover:bg-slate-50/70"}`}>
-                    <td className="flex md:table-cell items-start justify-between gap-2 md:py-2.5 md:px-3">
-                      <div>
+        <div className="space-y-3">
+          {/* মোবাইল স্লিম কার্ড */}
+          <div className="space-y-2 md:hidden">
+            {items.map((r, i) => {
+              const b = getBadge(r, milestones);
+              const rank = (page - 1) * perPage + i + 1;
+              return (
+                <div key={r._id} className={`p-2.5 rounded-xl border transition ${selectedUserId === r._id ? "border-emerald-500 bg-emerald-50/30" : "border-slate-200 bg-white"}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {rank <= 3 && <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">#{rank}</span>}
+                        <span className="font-bold text-xs text-slate-900 truncate">{r.name}</span>
+                        {b && <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-bold ${b.cls}`}><b.Icon className="w-2.5 h-2.5" />{b.label}</span>}
+                      </div>
+                      <p className="text-[11px] text-slate-500 mt-0.5 truncate">{r.referralCode || "—"} • {r.phone}</p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className="font-extrabold text-xs text-emerald-700">৳{Number(getEarn(r)).toLocaleString("bn-BD")}</p>
+                      <p className="text-[10px] text-slate-500">ডান {r.rightCount || 0} : বাম {r.leftCount || 0}</p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5 mt-2 pt-2 border-t border-slate-100 text-[11px] font-bold">
+                    <button type="button" onClick={() => setBonusUser(r)} className="py-1 rounded bg-cyan-50 text-cyan-700 border border-cyan-200/80 cursor-pointer">৳ বোনাস</button>
+                    <button type="button" onClick={() => setTransferUser(r)} className="py-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 cursor-pointer">ট্রান্সফার</button>
+                    <button type="button" disabled={freezingUserId === r._id} onClick={() => onToggleFreeze(r._id, !r.isReferralFrozen)} className={`py-1 rounded border inline-flex items-center justify-center gap-0.5 cursor-pointer ${r.isReferralFrozen ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-rose-50 text-rose-600 border-rose-200/80"}`}>
+                      {r.isReferralFrozen ? <Unlock className="w-3 h-3" /> : <Lock className="w-3 h-3" />}{r.isReferralFrozen ? "আনলক" : "লক"}
+                    </button>
+                    <button type="button" disabled={treeLoading} onClick={() => onInspectTree(r._id)} className="py-1 rounded bg-emerald-600 text-white inline-flex items-center justify-center gap-0.5 cursor-pointer">
+                      <Eye className="w-3 h-3" /> ট্রি
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {/* ডেস্কটপ টেবিল */}
+          <div className="hidden md:block overflow-x-auto border border-slate-200 rounded-xl">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="bg-slate-50 border-b text-slate-600">
+                  {["সদস্য ও ব্যাজ", "এলাকা", "টিম (ডান:বাম)", "মোট আয়", "অ্যাকশন"].map((h, idx) => (
+                    <th key={h} className={`py-2.5 px-3 ${idx === 4 ? "text-right" : ""}`}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {items.map((r, i) => {
+                  const b = getBadge(r, milestones);
+                  const rank = (page - 1) * perPage + i + 1;
+                  return (
+                    <tr key={r._id} className={selectedUserId === r._id ? "bg-emerald-50/40" : "hover:bg-slate-50"}>
+                      <td className="py-2 px-3">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {idx < 3 && (r.rightCount || 0) + (r.leftCount || 0) > 0 && <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-emerald-700 text-white">#{idx + 1}</span>}
+                          {rank <= 3 && <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">#{rank}</span>}
                           <span className="font-bold text-slate-900">{r.name}</span>
-                          {badge && BadgeIcon && <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-extrabold border ${badge.cls}`}><BadgeIcon className="w-3 h-3" /> {badge.label}</span>}
-                          {frozen && <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700">লকড</span>}
+                          {b && <span className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[10px] font-bold ${b.cls}`}><b.Icon className="w-2.5 h-2.5" />{b.label}</span>}
                         </div>
-                        <p className="text-[11px] md:text-[10px] text-slate-500 mt-0.5">{r.referralCode} • {r.phone}</p>
-                      </div>
-                      <div className="text-right shrink-0 md:hidden">
-                        <p className="font-extrabold text-emerald-700">৳{earn.toLocaleString("bn-BD")}</p>
-                        <p className="text-[10px] font-semibold text-slate-500 mt-0.5">ডান {r.rightCount || 0} : বাম {r.leftCount || 0}</p>
-                      </div>
-                    </td>
-                    <td className="hidden md:table-cell py-2.5 px-2 text-slate-600">{[r.union, r.upazila, r.district].filter(Boolean).join(", ") || "—"}</td>
-                    <td className="hidden md:table-cell py-2.5 px-2 text-center font-bold text-slate-700 whitespace-nowrap">{r.rightCount || 0} : {r.leftCount || 0}</td>
-                    <td className="hidden md:table-cell py-2.5 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">৳{earn.toLocaleString("bn-BD")}</td>
-                    <td className="block md:table-cell pt-2.5 md:py-2.5 md:px-3 md:text-right whitespace-nowrap">
-                      <div className={`grid md:inline-flex gap-1.5 ${isSuperAdmin ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1"}`}>
-                        {isSuperAdmin && (
-                          <>
-                            <button type="button" onClick={() => setBonusUser(r)} className="h-8 md:h-auto px-2 py-1 rounded-lg md:rounded text-[11px] font-bold border bg-sky-50 text-sky-700 border-sky-200">৳ বোনাস</button>
-                            <button type="button" onClick={() => setTransferUser(r)} className="h-8 md:h-auto px-2 py-1 rounded-lg md:rounded text-[11px] font-bold border bg-indigo-50 text-indigo-700 border-indigo-200">ট্রান্সফার</button>
-                            <button type="button" onClick={() => onToggleFreeze?.(r._id)} disabled={busy} className={`h-8 md:h-auto px-2 py-1 rounded-lg md:rounded text-[11px] font-bold border inline-flex items-center justify-center gap-1 ${frozen ? "bg-amber-50 text-amber-700 border-amber-200" : "bg-rose-50 text-rose-600 border-rose-200"}`}>
-                              {frozen ? <><Unlock className="w-3 h-3" /> আনলক</> : <><Lock className="w-3 h-3" /> লক</>}
-                            </button>
-                          </>
-                        )}
-                        <button type="button" onClick={() => onInspectTree?.(r._id)} disabled={treeLoading} className={`h-8 md:h-auto px-2.5 py-1 rounded-lg md:rounded text-[11px] font-bold text-white inline-flex items-center justify-center gap-1 ${sel ? "bg-emerald-800" : "bg-emerald-600"}`}>
-                          <Eye className="w-3 h-3" /> {sel ? "দেখছেন" : "ট্রি"}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        <p className="text-[11px] text-slate-500">{r.referralCode || "—"} • {r.phone}</p>
+                      </td>
+                      <td className="py-2 px-3 text-slate-600">{[r.union, r.upazila, r.district].filter(Boolean).join(", ") || "—"}</td>
+                      <td className="py-2 px-3 font-semibold">ডান {r.rightCount || 0} : বাম {r.leftCount || 0}</td>
+                      <td className="py-2 px-3 font-bold text-emerald-700">৳{Number(getEarn(r)).toLocaleString("bn-BD")}</td>
+                      <td className="py-2 px-3 text-right whitespace-nowrap space-x-1">
+                        <button type="button" onClick={() => setBonusUser(r)} className="px-2 py-1 rounded bg-cyan-50 text-cyan-700 border border-cyan-200 font-bold cursor-pointer">৳ বোনাস</button>
+                        <button type="button" onClick={() => setTransferUser(r)} className="px-2 py-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold cursor-pointer">ট্রান্সফার</button>
+                        <button type="button" disabled={freezingUserId === r._id} onClick={() => onToggleFreeze(r._id, !r.isReferralFrozen)} className="px-2 py-1 rounded bg-rose-50 text-rose-600 border border-rose-200 font-bold cursor-pointer">{r.isReferralFrozen ? "আনলক" : "লক"}</button>
+                        <button type="button" onClick={() => onInspectTree(r._id)} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold cursor-pointer">ট্রি</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {list.length > 10 && (
-            <div className="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="pt-2.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-slate-500">
                 <span>পেজ <strong className="text-slate-800">{page}</strong> / {totalPages}</span>
-                <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-md font-semibold text-slate-700 outline-none">
+                <select value={perPage} onChange={(e) => { setPerPage(Number(e.target.value)); setPage(1); }} className="px-2 py-1 bg-slate-50 border border-slate-200 rounded-md font-semibold">
                   {[10, 20, 50].map((n) => <option key={n} value={n}>{n} জন</option>)}
                 </select>
               </div>
               {totalPages > 1 && (
                 <div className="inline-flex gap-1.5">
-                  <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 font-bold text-slate-700 inline-flex items-center gap-1"><ChevronLeft className="w-3.5 h-3.5" /> আগের</button>
-                  <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white disabled:opacity-40 font-bold text-slate-700 inline-flex items-center gap-1">পরের <ChevronRight className="w-3.5 h-3.5" /></button>
+                  <button type="button" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page === 1} className="px-2.5 py-1 rounded-lg border bg-white disabled:opacity-40 font-bold inline-flex items-center gap-1 cursor-pointer"><ChevronLeft className="w-3.5 h-3.5" /> আগের</button>
+                  <button type="button" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page === totalPages} className="px-2.5 py-1 rounded-lg border bg-white disabled:opacity-40 font-bold inline-flex items-center gap-1 cursor-pointer">পরের <ChevronRight className="w-3.5 h-3.5" /></button>
                 </div>
               )}
             </div>
           )}
         </div>
       )}
+
       {showReport && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-2.5 sm:p-4">
           <div className="bg-white w-full max-w-4xl max-h-[88vh] rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden text-xs">
-            <div className="p-3.5 bg-emerald-700 text-white flex flex-wrap items-center justify-between gap-2">
+            <div className="p-3 bg-emerald-700 text-white flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-bold text-sm">🛒 রেফারেল রিপোর্ট ({list.length} জন)</h3>
               <div className="inline-flex items-center gap-1.5">
-                <button type="button" onClick={exportExcel} className="px-2.5 py-1.5 rounded-lg bg-white text-emerald-800 font-bold text-[11px] inline-flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Excel</button>
-                <button type="button" onClick={() => window.print()} className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold text-[11px]">🖨️ প্রিন্ট</button>
-                <button type="button" onClick={() => setShowReport(false)} className="px-2.5 py-1.5 rounded-lg bg-emerald-800 text-white font-bold text-[11px]">✕ বন্ধ</button>
+                <button type="button" onClick={exportExcel} className="px-2.5 py-1 rounded-lg bg-white text-emerald-800 font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"><Download className="w-3.5 h-3.5" /> Excel</button>
+                <button type="button" onClick={() => window.print()} className="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-[11px] cursor-pointer">🖨️ প্রিন্ট</button>
+                <button type="button" onClick={() => setShowReport(false)} className="px-2.5 py-1 rounded-lg bg-emerald-800 text-white font-bold text-[11px] cursor-pointer">✕ বন্ধ</button>
               </div>
             </div>
             <div className="overflow-auto p-3">

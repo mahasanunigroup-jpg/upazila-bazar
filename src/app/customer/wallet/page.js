@@ -6,6 +6,7 @@ import connectDB from "@/lib/db";
 import User from "@/models/User";
 import Order from "@/models/Order";
 import PlatformSetting from "@/models/PlatformSetting";
+import CommissionLog from "@/models/CommissionLog";
 
 import CustomerTopBar from "@/components/customer/CustomerTopBar";
 import CustomerWalletHub from "@/components/customer/CustomerWalletHub";
@@ -34,13 +35,18 @@ async function WalletContent() {
   await connectDB();
   const userId = auth.userId || auth.id || auth._id || auth.sub;
 
-  const [userDoc, ordersDoc, settingsDoc] = await Promise.all([
+  const [userDoc, ordersDoc, settingsDoc, logsDoc] = await Promise.all([
     User.findById(userId).select("-password").lean(),
     Order.find({ customerId: userId })
       .select("orderId status deliveryStatus total_amount cashbackAmount createdAt")
       .sort({ createdAt: -1 })
       .lean(),
     PlatformSetting.findOne({ key: "global_settings" }).lean(),
+    CommissionLog.find({ userId })
+      .populate("orderId", "orderId")
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean(),
   ]);
 
   if (!userDoc) redirect("/login");
@@ -52,6 +58,7 @@ async function WalletContent() {
     totalAmount: Number(o.total_amount ?? 0),
     cashbackAmount: Number(o.cashbackAmount || 0),
   }));
+  const commissionLogs = JSON.parse(JSON.stringify(logsDoc || []));
 
   const cashbackPercent = settingsDoc?.customerCashbackSharePercent ?? 20;
 
@@ -62,6 +69,7 @@ async function WalletContent() {
         customer={customer}
         orders={orders}
         cashbackPercent={cashbackPercent}
+        commissionLogs={commissionLogs}
       />
     </>
   );

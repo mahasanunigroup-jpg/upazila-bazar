@@ -1,128 +1,94 @@
 "use client";
 
-export default function ReferralControlForm({
-  form,
-  setForm,
-  saving,
-  onSave,
-}) {
-  const addMilestone = () => {
+export default function ReferralControlForm({ form, setForm, saving, onSave }) {
+  const addMilestone = () =>
     setForm({
       ...form,
-      milestones: [
-        ...form.milestones,
-        { pairCount: 50, bonusAmountOrPercent: 15, title: "নতুন মাইলস্টোন" },
-      ],
+      milestones: [...form.milestones, { pairCount: 50, bonusAmountOrPercent: 15, title: "নতুন মাইলস্টোন" }],
     });
-  };
 
-  const removeMilestone = (idx) => {
+  const removeMilestone = (idx) =>
+    setForm({ ...form, milestones: form.milestones.filter((_, i) => i !== idx) });
+
+  const updateMilestone = (idx, field, val) =>
     setForm({
       ...form,
-      milestones: form.milestones.filter((_, i) => i !== idx),
+      milestones: form.milestones.map((m, i) => (i === idx ? { ...m, [field]: val } : m)),
     });
-  };
-
-  const updateMilestone = (idx, field, val) => {
-    const updated = [...form.milestones];
-    updated[idx][field] = val;
-    setForm({ ...form, milestones: updated });
-  };
 
   return (
-    <form
-      onSubmit={onSave}
-      className="bg-white p-4 md:p-6 rounded-xl border border-slate-200 shadow-sm space-y-6"
-    >
-      <div>
-        <label className="block text-sm font-semibold mb-1">
+    <form onSubmit={onSave} className="bg-white p-3.5 sm:p-5 rounded-xl border border-slate-200 shadow-sm space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+        <label className="text-xs sm:text-sm font-bold text-slate-800">
           প্ল্যাটফর্ম কমিশন থেকে রেফারেল বোনাস (%)
         </label>
         <input
           type="number"
           step="0.1"
           min="0"
-          value={
-            form.orderCommissionPercent === 0 ? "" : form.orderCommissionPercent
-          }
+          value={form.orderCommissionPercent === 0 ? "" : form.orderCommissionPercent}
           placeholder="0"
-          onChange={(e) =>
-            setForm({
-              ...form,
-              orderCommissionPercent:
-                e.target.value === "" ? "" : e.target.value,
-            })
-          }
-          className="w-full sm:w-64 px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
+          onChange={(e) => setForm({ ...form, orderCommissionPercent: e.target.value === "" ? "" : e.target.value })}
+          className="w-full sm:w-44 px-3 py-1.5 text-sm font-bold border border-slate-300 rounded-lg focus:outline-none focus:border-emerald-600"
           required
         />
       </div>
 
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-slate-800">
-            মাইলস্টোন বোনাস সেটআপ (ডান : বাম)
-          </h2>
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xs sm:text-sm font-bold text-slate-800">মাইলস্টোন বোনাস সেটআপ (ডান : বাম)</h2>
           <button
             type="button"
             onClick={addMilestone}
-            className="text-xs md:text-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold px-3 py-1.5 rounded-lg border border-emerald-200 cursor-pointer"
+            className="text-xs bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-bold px-2.5 py-1 rounded-lg border border-emerald-200 shrink-0 cursor-pointer"
           >
             + নতুন মাইলস্টোন
           </button>
         </div>
 
-        <div className="space-y-3">
+        <div className="space-y-2">
           {form.milestones.map((m, idx) => (
-            <div
-              key={idx}
-              className="grid grid-cols-1 sm:grid-cols-4 gap-3 p-3 bg-slate-50 rounded-lg border border-slate-200 items-center"
-            >
-              <div>
-                <label className="text-[11px] text-slate-500 block">টাইটেল</label>
+            <div key={idx} className="grid grid-cols-12 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200 items-end">
+              <div className="col-span-9 sm:col-span-5">
+                <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">টাইটেল</label>
                 <input
                   type="text"
                   value={m.title}
                   onChange={(e) => updateMilestone(idx, "title", e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded"
-                  placeholder="যেমন: সিলভার"
+                  className="w-full px-2.5 py-1 text-xs sm:text-sm bg-white border border-slate-300 rounded"
+                  placeholder="যেমন: ব্রোঞ্জ অ্যাচিভার"
                 />
               </div>
-              <div>
-                <label className="text-[11px] text-slate-500 block">
-                  পেয়ার সংখ্যা (ডান=বাম)
-                </label>
+
+              <div className="col-span-3 sm:col-span-1 sm:order-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => removeMilestone(idx)}
+                  className="w-full sm:w-auto text-[11px] font-bold text-rose-600 hover:bg-rose-50 px-2 py-1 rounded border border-rose-200 cursor-pointer"
+                >
+                  মুছুন
+                </button>
+              </div>
+
+              <div className="col-span-6 sm:col-span-3">
+                <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">পেয়ার (ডান=বাম)</label>
                 <input
                   type="number"
                   value={m.pairCount}
-                  onChange={(e) =>
-                    updateMilestone(idx, "pairCount", e.target.value)
-                  }
-                  className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded"
+                  onChange={(e) => updateMilestone(idx, "pairCount", e.target.value)}
+                  className="w-full px-2.5 py-1 text-xs sm:text-sm bg-white border border-slate-300 rounded"
                 />
               </div>
-              <div>
-                <label className="text-[11px] text-slate-500 block">
-                  এক্সট্রা বোনাস (%)
-                </label>
+
+              <div className="col-span-6 sm:col-span-3">
+                <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">এক্সট্রা বোনাস (%)</label>
                 <input
                   type="number"
                   step="0.1"
                   value={m.bonusAmountOrPercent}
-                  onChange={(e) =>
-                    updateMilestone(idx, "bonusAmountOrPercent", e.target.value)
-                  }
-                  className="w-full px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded"
+                  onChange={(e) => updateMilestone(idx, "bonusAmountOrPercent", e.target.value)}
+                  className="w-full px-2.5 py-1 text-xs sm:text-sm bg-white border border-slate-300 rounded"
                 />
-              </div>
-              <div className="flex justify-end pt-3 sm:pt-4">
-                <button
-                  type="button"
-                  onClick={() => removeMilestone(idx)}
-                  className="text-xs font-semibold text-red-600 hover:bg-red-50 px-3 py-1.5 rounded-lg border border-red-200 cursor-pointer"
-                >
-                  মুছুন
-                </button>
               </div>
             </div>
           ))}
@@ -132,7 +98,7 @@ export default function ReferralControlForm({
       <button
         type="submit"
         disabled={saving}
-        className="bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold px-6 py-2.5 rounded-xl transition cursor-pointer"
+        className="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold px-5 py-2 rounded-lg transition cursor-pointer"
       >
         {saving ? "সেভ হচ্ছে..." : "সেটিংস সেভ করুন"}
       </button>

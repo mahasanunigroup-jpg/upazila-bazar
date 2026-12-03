@@ -174,9 +174,51 @@ async function FinanceDataSection() {
         </div>
       </div>
 
-      {/* সেলার ভিত্তিক ক্লিকেবল টেবিল */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-x-auto">
-        <table className="w-full min-w-[650px] text-left border-collapse text-sm">
+            {/* সেলার ভিত্তিক তালিকা (মোবাইলে কার্ড, ডেস্কটপে টেবিল — কোনো স্ক্রলবার নেই) */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+               {/* মোবাইল ভিউ (আলাদা বর্ডারযুক্ত পৃথক কার্ড — একটার সাথে আরেকটা মিশবে না) */}
+        <div className="p-3 space-y-3 bg-gray-50/70 md:hidden">
+          {sellerList.map((seller) => (
+            <Link
+              key={seller.id}
+              href={`/admin/finance/${seller.id}`}
+              className="block p-3.5 bg-white rounded-xl border border-gray-200 shadow-2xs hover:border-blue-300 transition space-y-2.5"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-sm text-blue-600 truncate">
+                    {seller.shopName} →
+                  </p>
+                  <p className="text-xs text-gray-500 truncate mt-0.5">
+                    {seller.name} • {seller.phone}
+                  </p>
+                </div>
+                <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-100 text-[11px] font-bold">
+                  {seller.orderCount} টি অর্ডার
+                </span>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-gray-50 border border-gray-100 text-xs">
+                <div>
+                  <p className="text-[10px] text-gray-500">মোট বিক্রি</p>
+                  <p className="font-bold text-gray-900 mt-0.5">৳{seller.totalSales}</p>
+                </div>
+                <div className="text-center border-x border-gray-200/80 px-1">
+                  <p className="text-[10px] text-gray-500">কমিশন ({commissionPercent}%)</p>
+                  <p className="font-bold text-emerald-600 mt-0.5">- ৳{seller.commission}</p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] text-gray-500">সেলার পাওনা</p>
+                  <p className="font-extrabold text-blue-600 mt-0.5">৳{seller.netPayable}</p>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+
+        {/* ডেস্কটপ ভিউ */}
+        <table className="hidden md:table w-full text-left border-collapse text-sm">
           <thead>
             <tr className="bg-gray-50 border-b text-gray-600">
               <th className="py-3 px-4">দোকান ও সেলার (ক্লিক করুন)</th>
@@ -190,10 +232,7 @@ async function FinanceDataSection() {
             {sellerList.map((seller) => (
               <tr key={seller.id} className="hover:bg-gray-50 transition">
                 <td className="py-3 px-4">
-                  <Link
-                    href={`/admin/finance/${seller.id}`}
-                    className="group block"
-                  >
+                  <Link href={`/admin/finance/${seller.id}`} className="group block">
                     <p className="font-semibold text-blue-600 group-hover:underline">
                       {seller.shopName} →
                     </p>

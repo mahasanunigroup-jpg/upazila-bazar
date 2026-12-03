@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import connectDB from "@/lib/db";
 import Order from "@/models/Order";
 import User from "@/models/User";
@@ -8,17 +9,30 @@ import UniversalPrintButtons from "@/components/invoice/UniversalPrintButtons";
 import { verifyAdmin } from "@/lib/adminAuth";
 import { buildLocationScope } from "@/lib/adminScope";
 
-async function getAdminData() {
+const STATUS_BN = {
+  delivered: { label: "ডেলিভারড", cls: "bg-emerald-100 text-emerald-800" },
+  assigned: { label: "রাইডার নির্ধারিত", cls: "bg-blue-100 text-blue-800" },
+  picked: { label: "পথে আছে", cls: "bg-purple-100 text-purple-800" },
+  cancelled: { label: "বাতিল", cls: "bg-rose-100 text-rose-800" },
+  unassigned: { label: "অনির্ধারিত", cls: "bg-amber-100 text-amber-800" },
+};
+
+async function getAdminData(page = 1, limit = 15) {
   const admin = await verifyAdmin();
   if (!admin) redirect("/unauthorized");
 
   try {
     await connectDB();
-
     const locationFilter = buildLocationScope(admin);
+    const skip = (page - 1) * limit;
 
-    const [rawOrders, rawRiders] = await Promise.all([
-      Order.find(locationFilter).sort({ createdAt: -1 }).limit(50).lean(),
+    const [totalOrders, rawOrders, rawRiders] = await Promise.all([
+      Order.countDocuments(locationFilter),
+      Order.find(locationFilter)
+        .sort({ createdAt: -1 })
+        .skip(skip)
+        .limit(limit)
+        .lean(),
       User.find({ role: "rider", ...locationFilter })
         .select("name phone upazila district")
         .lean(),
@@ -47,189 +61,206 @@ async function getAdminData() {
       })),
     }));
 
-    const riders = rawRiders.map((r) => ({
-      ...r,
-      _id: r._id.toString(),
-    }));
-
-    return { orders, riders };
+    const riders = rawRiders.map((r) => ({ ...r, _id: r._id.toString() }));
+    return { orders, riders, totalOrders };
   } catch (error) {
-    console.error("Admin Dashboard Error:", error);
-    return { orders: [], riders: [] };
+    console.error("Admin Orders Error:", error);
+    return { orders: [], riders: [], totalOrders: 0 };
   }
 }
+async function AdminOrdersContent({ searchParams }) {
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp?.page) || 1);
+  const limit = [15, 30, 50].includes(Number(sp?.limit))
+    ? Number(sp.limit)
+    : 15;
 
-async function AdminOrdersContent() {
-  const { orders, riders } = await getAdminData();
+  const { orders, riders, totalOrders } = await getAdminData(page, limit);
+  const totalPages = Math.max(1, Math.ceil(totalOrders / limit));
 
   return (
     <>
-      {/* হেডার অংশ */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-gray-100">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-gray-100">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold text-gray-800">
+          <h1 className="text-lg sm:text-2xl font-bold text-gray-800">
             অ্যাডমিন অর্ডার ও রাইডার ম্যানেজমেন্ট
           </h1>
-          <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            সেলার প্যাক করা অর্ডারগুলোতে এলাকা অনুযায়ী রাইডার অ্যাসাইন করুন
+          <p className="text-xs sm:text-sm text-gray-500 mt-0.5">
+            অর্ডারের ওপর ক্লিক করে রাইডার অ্যাসাইন ও ইনভয়েস প্রিন্ট করুন
           </p>
         </div>
-        <div className="flex flex-wrap gap-2 sm:gap-3 text-xs sm:text-sm font-semibold">
+        <div className="flex flex-wrap gap-2 text-xs sm:text-sm font-semibold">
           <span className="bg-blue-50 text-blue-700 px-3 py-1.5 rounded-lg border border-blue-200">
-            মোট অর্ডার: {orders.length}
+            মোট অর্ডার: {totalOrders.toLocaleString("bn-BD")}
           </span>
           <span className="bg-emerald-50 text-emerald-700 px-3 py-1.5 rounded-lg border border-emerald-200">
-            সক্রিয় রাইডার: {riders.length}
+            সক্রিয় রাইডার: {riders.length.toLocaleString("bn-BD")}
           </span>
         </div>
       </div>
 
-      {/* ১. মোবাইল ও ট্যাবলেট ভিউ (স্ক্রল ছাড়া রেসপনসিভ কার্ড) */}
-      <div className="grid grid-cols-1 gap-4 lg:hidden">
-        {orders.map((order) => (
-          <div
-            key={order._id}
-            className="bg-white p-4 rounded-xl shadow-sm border border-gray-200 space-y-3"
-          >
-            {/* কার্ডের উপরের অংশ */}
-            <div className="flex items-center justify-between border-b border-gray-100 pb-2.5">
-              <div>
-                <span className="font-bold text-emerald-700 text-base">
-                  #{order.orderId}
-                </span>
-                <p className="font-semibold text-gray-800 text-sm mt-0.5">
-                  {order.customer_name} ({order.customer_phone})
-                </p>
-                <p className="text-xs text-gray-500">
-                  {order.upazila}{order.district ? `, ${order.district}` : ""}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-bold text-gray-900 text-base">৳{order.total_amount}</p>
-                <span
-                  className={`inline-block mt-1 text-[11px] font-semibold px-2 py-0.5 rounded-full ${
-                    order.deliveryStatus === "delivered"
-                      ? "bg-green-100 text-green-800"
-                      : order.deliveryStatus === "assigned"
-                      ? "bg-blue-100 text-blue-800"
-                      : "bg-yellow-100 text-yellow-800"
-                  }`}
-                >
-                  {order.deliveryStatus || "unassigned"}
-                </span>
-              </div>
-            </div>
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 divide-y divide-gray-100 overflow-hidden">
+        {orders.length === 0 && (
+          <p className="p-8 text-center text-sm text-gray-500">
+            কোনো অর্ডার পাওয়া যায়নি
+          </p>
+        )}
 
-            {/* পণ্যের তালিকা */}
-            <div className="bg-gray-50 p-2.5 rounded-lg space-y-1">
-              {order.items.map((item) => (
-                <div key={item._id} className="text-xs flex justify-between items-center">
-                  <span className="text-gray-700 font-medium">
-                    {item.name} (x{item.qty})
+        {orders.map((order) => {
+          const st = STATUS_BN[order.deliveryStatus] || STATUS_BN.unassigned;
+          return (
+            <details key={order._id} className="group">
+              <summary className="list-none cursor-pointer p-3.5 sm:px-5 flex items-center justify-between gap-2 hover:bg-gray-50 select-none [&::-webkit-details-marker]:hidden">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-bold text-emerald-700 text-sm sm:text-base">
+                      #{order.orderId}
+                    </span>
+                    <span className="font-semibold text-gray-800 text-xs sm:text-sm truncate">
+                      {order.customer_name}
+                    </span>
+                    <span className="text-[11px] text-gray-400 hidden sm:inline">
+                      • {order.items.length} টি পণ্য
+                    </span>
+                  </div>
+                  <p className="text-[11px] sm:text-xs text-gray-500 mt-0.5 flex flex-wrap items-center gap-x-1.5">
+                    <span>
+                      {order.upazila}
+                      {order.district ? `, ${order.district}` : ""}
+                    </span>
+                    {order.customer_phone && (
+                      <span className="font-medium text-gray-700">
+                        • {order.customer_phone}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
+                  <span
+                    className={`text-[10px] sm:text-xs font-semibold px-2.5 py-0.5 rounded-full ${st.cls}`}
+                  >
+                    {st.label}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded bg-white border text-gray-600 text-[11px]">
-                    {item.itemStatus || "pending"}
+                  <span className="font-bold text-gray-900 text-sm sm:text-base">
+                    ৳{order.total_amount}
+                  </span>
+                  <span className="text-gray-400 text-[10px] transition-transform group-open:rotate-180">
+                    ▼
                   </span>
                 </div>
-              ))}
-            </div>
-
-            {/* রাইডার অ্যাসাইন ও প্রিন্ট বাটন */}
-            <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="w-full sm:w-auto">
-                <AdminRiderAssign
-                  orderId={order._id}
-                  currentRiderId={order.riderId}
-                  riders={riders}
-                />
-              </div>
-              <div className="flex justify-end">
-                <UniversalPrintButtons order={order} role="admin" />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* ২. ডেস্কটপ ভিউ (আগের প্রফেশনাল টেবিল ডিজাইন) */}
-      <div className="hidden lg:block bg-white rounded-xl shadow-sm border border-gray-200 overflow-x-auto">
-        <table className="w-full text-left border-collapse">
-          <thead>
-            <tr className="bg-gray-50 text-xs text-gray-600 uppercase border-b">
-              <th className="p-4">অর্ডার আইডি</th>
-              <th className="p-4">ক্রেতা ও ঠিকানা</th>
-              <th className="p-4">পণ্য ও সেলার স্ট্যাটাস</th>
-              <th className="p-4">মোট বিল</th>
-              <th className="p-4">ডেলিভারি স্ট্যাটাস</th>
-              <th className="p-4">রাইডার অ্যাসাইন</th>
-              <th className="p-4">প্রিন্ট</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100 text-sm">
-            {orders.map((order) => (
-              <tr key={order._id} className="hover:bg-gray-50/50">
-                <td className="p-4 font-bold text-emerald-700 whitespace-nowrap">
-                  #{order.orderId}
-                </td>
-                <td className="p-4">
-                  <p className="font-semibold text-gray-800">{order.customer_name}</p>
-                  <p className="text-xs text-gray-500">{order.customer_phone}</p>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    {order.upazila}{order.district ? `, ${order.district}` : ""}
+              </summary>
+              <div className="px-3.5 pb-4 pt-2.5 sm:px-5 bg-gray-50/80 border-t border-gray-100 space-y-3">
+                {order.customer_address && (
+                  <p className="text-xs text-gray-600">
+                    <span className="font-semibold">ঠিকানা:</span>{" "}
+                    {order.customer_address}
                   </p>
-                </td>
-                <td className="p-4">
-                  <div className="space-y-1">
-                    {order.items.map((item) => (
-                      <div key={item._id} className="text-xs flex items-center gap-2">
-                        <span>{item.name} (x{item.qty})</span>
-                        <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700 font-medium">
-                          {item.itemStatus || "pending"}
+                )}
+
+                <div className="bg-white p-2.5 rounded-lg border border-gray-200/80 divide-y divide-gray-100">
+                  {order.items.map((item) => (
+                    <div
+                      key={item._id}
+                      className="py-1.5 first:pt-0 last:pb-0 flex justify-between items-center text-xs"
+                    >
+                      <span className="text-gray-700 font-medium">
+                        {item.name} (x{item.qty})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {item.itemStatus && item.itemStatus !== "pending" && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">
+                            {item.itemStatus}
+                          </span>
+                        )}
+                        <span className="font-semibold text-gray-800">
+                          ৳{item.price * item.qty}
                         </span>
                       </div>
-                    ))}
-                  </div>
-                </td>
-                <td className="p-4 font-bold text-gray-800 whitespace-nowrap">
-                  ৳{order.total_amount}
-                </td>
-                <td className="p-4 whitespace-nowrap">
-                  <span
-                    className={`text-xs font-semibold px-2.5 py-1 rounded-full ${
-                      order.deliveryStatus === "delivered"
-                        ? "bg-green-100 text-green-800"
-                        : order.deliveryStatus === "assigned"
-                        ? "bg-blue-100 text-blue-800"
-                        : "bg-yellow-100 text-yellow-800"
-                    }`}
-                  >
-                    {order.deliveryStatus || "unassigned"}
-                  </span>
-                </td>
-                <td className="p-4">
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-1">
                   <AdminRiderAssign
                     orderId={order._id}
                     currentRiderId={order.riderId}
                     riders={riders}
                   />
-                </td>
-                <td className="p-4">
-                  <UniversalPrintButtons order={order} role="admin" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  <div className="flex justify-end">
+                    <UniversalPrintButtons order={order} role="admin" />
+                  </div>
+                </div>
+              </div>
+            </details>
+          );
+        })}
       </div>
+
+      {totalOrders > 0 && (
+        <div className="mt-4 bg-white px-4 py-3 rounded-xl border border-gray-200 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+          <div className="flex items-center gap-1.5 text-gray-600">
+            <span>প্রতি পেজে:</span>
+            {[15, 30, 50].map((sz) => (
+              <Link
+                key={sz}
+                href={`?page=1&limit=${sz}`}
+                className={`px-2 py-1 rounded border font-semibold ${
+                  limit === sz
+                    ? "bg-emerald-600 text-white border-emerald-600"
+                    : "bg-gray-50 text-gray-700 hover:bg-gray-100"
+                }`}
+              >
+                {sz.toLocaleString("bn-BD")}
+              </Link>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {page > 1 ? (
+              <Link
+                href={`?page=${page - 1}&limit=${limit}`}
+                className="px-3 py-1.5 rounded-lg border bg-gray-50 hover:bg-gray-100 font-semibold"
+              >
+                ← পূর্ববর্তী
+              </Link>
+            ) : (
+              <span className="px-3 py-1.5 rounded-lg border text-gray-300 cursor-not-allowed">
+                ← পূর্ববর্তী
+              </span>
+            )}
+
+            <span className="font-semibold text-gray-700">
+              পেজ {page.toLocaleString("bn-BD")} /{" "}
+              {totalPages.toLocaleString("bn-BD")}
+            </span>
+
+            {page < totalPages ? (
+              <Link
+                href={`?page=${page + 1}&limit=${limit}`}
+                className="px-3 py-1.5 rounded-lg border bg-emerald-600 text-white hover:bg-emerald-700 font-semibold"
+              >
+                পরবর্তী →
+              </Link>
+            ) : (
+              <span className="px-3 py-1.5 rounded-lg border text-gray-300 cursor-not-allowed">
+                পরবর্তী →
+              </span>
+            )}
+          </div>
+        </div>
+      )}
     </>
   );
 }
 
-export default function AdminOrdersPage() {
+export default function AdminOrdersPage({ searchParams }) {
   return (
-    <div className="max-w-7xl mx-auto p-3 sm:p-6">
-      <Suspense fallback={<p className="text-center p-10 text-emerald-600 animate-pulse">অ্যাডমিন প্যানেল লোড হচ্ছে...</p>}>
-        <AdminOrdersContent />
+    <div className="p-3.5 sm:p-6 max-w-6xl mx-auto">
+      <Suspense
+        fallback={<div className="h-64 bg-gray-100 rounded-xl animate-pulse" />}
+      >
+        <AdminOrdersContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
