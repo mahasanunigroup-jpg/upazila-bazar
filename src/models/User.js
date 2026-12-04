@@ -1,44 +1,26 @@
 import mongoose from "mongoose";
 
-// কাস্টমারের একাধিক ডেলিভারি ঠিকানার সাব-স্কিমা
 const addressSchema = new mongoose.Schema(
   {
-    label: {
-      type: String,
-      enum: ["বাসা", "অফিস", "দোকান", "অন্যান্য"],
-      default: "বাসা",
-    },
-    receiverName: {
-      type: String,
-      required: [true, "প্রাপকের নাম আবশ্যক"],
-      trim: true,
-    },
-    phone: {
-      type: String,
-      required: [true, "মোবাইল নম্বর আবশ্যক"],
-      trim: true,
-    },
-    union: {
-      type: String,
-      required: [true, "ইউনিয়ন বা পৌরসভার নাম আবশ্যক"],
-      trim: true,
-    },
-    villageOrWard: {
-      type: String,
-      required: [true, "গ্রাম বা ওয়ার্ডের তথ্য আবশ্যক"],
-      trim: true,
-    },
-    landmark: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-    isDefault: {
-      type: Boolean,
-      default: false,
-    },
+    label: { type: String, enum: ["বাসা", "অফিস", "দোকান", "অন্যান্য"], default: "বাসা" },
+    receiverName: { type: String, required: [true, "প্রাপকের নাম আবশ্যক"], trim: true },
+    phone: { type: String, required: [true, "মোবাইল নম্বর আবশ্যক"], trim: true },
+    union: { type: String, required: [true, "ইউনিয়ন বা পৌরসভার নাম আবশ্যক"], trim: true },
+    villageOrWard: { type: String, required: [true, "গ্রাম বা ওয়ার্ডের তথ্য আবশ্যক"], trim: true },
+    landmark: { type: String, trim: true, default: "" },
+    isDefault: { type: Boolean, default: false },
   },
   { _id: true },
+);
+
+const shopLogSchema = new mongoose.Schema(
+  {
+    date: { type: String, required: true }, // "YYYY-MM-DD" (Asia/Dhaka)
+    openedAt: { type: Date, required: true },
+    closedAt: { type: Date, default: null },
+    durationMinutes: { type: Number, default: 0, min: 0 },
+  },
+  { _id: false },
 );
 
 const userSchema = new mongoose.Schema(
@@ -49,82 +31,48 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true },
     role: {
       type: String,
-      enum: [
-        "customer",
-        "seller",
-        "rider",
-        "admin",
-        "super_admin",
-        "division_admin",
-        "district_admin",
-        "upazila_admin",
-        "union_admin",
-      ],
+      enum: ["customer", "seller", "rider", "admin", "super_admin", "division_admin", "district_admin", "upazila_admin", "union_admin"],
       default: "customer",
     },
-    // কর্পোরেট কাস্টমার পরিচয়
-    accountType: {
-      type: String,
-      enum: ["regular", "corporate"],
-      default: "corporate",
-    },
+    accountType: { type: String, enum: ["regular", "corporate"], default: "corporate" },
     companyName: { type: String, trim: true, default: "" },
 
-    // বাইনারি রেফারেল ও মাইলস্টোন সিস্টেম (কর্পোরেট কাস্টমারদের জন্য)
-    referralCode: { type: String, unique: true, sparse: true, index: true }, // যেমন: UB-849201
-    referredBy: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-      index: true,
-    }, // স্পন্সর
-    parentId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-    }, // ট্রিতে যার নিচে বসেছে
-    position: { type: String, enum: ["right", "left", null], default: null }, // ডানে নাকি বামে
-    leftChild: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-    },
-    rightChild: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      default: null,
-    },
-    leftCount: { type: Number, default: 0, min: 0 }, // বাম পাশের মোট রেফারেল সংখ্যা
-    rightCount: { type: Number, default: 0, min: 0 }, // ডান পাশের মোট রেফারেল সংখ্যা
-    achievedMilestones: { type: [Number], default: [] }, // অর্জিত মাইলস্টোন পেয়ার (যেমন:)
-    totalReferralEarned: { type: Number, default: 0, min: 0 }, // মোট রেফারেল আয় ট্র্যাকিং
-    isReferralFrozen: {
-      type: Boolean,
-      default: false,
-    },
+    referralCode: { type: String, unique: true, sparse: true, index: true },
+    referredBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null, index: true },
+    parentId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    position: { type: String, enum: ["right", "left", null], default: null },
+    leftChild: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    rightChild: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    leftCount: { type: Number, default: 0, min: 0 },
+    rightCount: { type: Number, default: 0, min: 0 },
+    achievedMilestones: { type: [Number], default: [] },
+    totalReferralEarned: { type: Number, default: 0, min: 0 },
+    isReferralFrozen: { type: Boolean, default: false },
 
     customId: { type: String, unique: true, sparse: true },
     shopName: { type: String, default: "" },
-    marketName: { type: String, default: "" }, // সেলারের বাজার / হাটের নাম (যেমন: আমতলা বাজার, হাজী মার্কেট)
+    marketName: { type: String, default: "" },
     division: { type: String, default: "" },
     district: { type: String, default: "" },
     upazila: { type: String, default: "" },
     union: { type: String, default: "" },
-    moholla: { type: String, default: "" }, // গ্রাম / মহল্লা বা বাজারের নাম
+    moholla: { type: String, default: "" },
     address: { type: String, default: "" },
 
-    // কাস্টমারের সেভ করা ডেলিভারি ঠিকানাসমূহ
-    addresses: {
-      type: [addressSchema],
-      default: [],
-    },
+    // সেলার দোকান ON/OFF, অটো সময়সূচি ও দৈনিক খোলা থাকার রিপোর্ট
+    isShopOpen: { type: Boolean, default: true },
+    autoSchedule: { type: Boolean, default: false },
+    shopOpenTime: { type: String, default: "09:00" },
+    shopCloseTime: { type: String, default: "22:00" },
+    shopLastOpenedAt: { type: Date, default: Date.now },
+    shopLogs: { type: [shopLogSchema], default: [] },
 
-    // কাস্টমার ক্যাশব্যাক ওয়ালেট (রেজিস্টার্ড/কর্পোরেট কাস্টমারদের জন্য)
+    addresses: { type: [addressSchema], default: [] },
+
     walletBalance: { type: Number, default: 0, min: 0 },
     totalCashbackEarned: { type: Number, default: 0, min: 0 },
     totalCashbackUsed: { type: Number, default: 0, min: 0 },
 
-    // অ্যাডমিন ও রাইডারের বিস্তারিত বায়োডাটা
     biodata: {
       avatar: { type: String, default: "" },
       fatherName: { type: String, default: "" },
@@ -151,51 +99,31 @@ const userSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-// কর্পোরেট কাস্টমার তৈরি হওয়ার আগে অটো ইউনিক referralCode জেনারেট করা
-// কর্পোরেট কাস্টমার তৈরি হওয়ার আগে অটো ইউনিক referralCode জেনারেট করা
 userSchema.pre("save", async function () {
-  if (
-    !this.referralCode &&
-    this.role === "customer" &&
-    this.accountType === "corporate"
-  ) {
+  if (!this.referralCode && this.role === "customer" && this.accountType === "corporate") {
     let isUnique = false;
-    let digits = 3; // প্রথমে ৩ ডিজিট (UB100 - UB999) দিয়ে শুরু করবে
+    let digits = 3;
     let attempts = 0;
 
     while (!isUnique) {
       const min = Math.pow(10, digits - 1);
       const max = Math.pow(10, digits) - 1;
       const code = `UB${Math.floor(min + Math.random() * (max - min + 1))}`;
-      const existing = await mongoose.models.User.findOne({
-        referralCode: code,
-      })
-        .select("_id")
-        .lean();
+      const existing = await mongoose.models.User.findOne({ referralCode: code }).select("_id").lean();
       if (!existing) {
         this.referralCode = code;
         isUnique = true;
       }
       attempts++;
-      if (attempts > 20) digits++; // সব ৩ ডিজিট পূর্ণ হয়ে গেলে অটো ৪ ডিজিট হবে
+      if (attempts > 20) digits++;
     }
   }
 });
 
-userSchema.index({
-  role: 1,
-  division: 1,
-  district: 1,
-  upazila: 1,
-  union: 1,
-  marketName: 1,
-});
+userSchema.index({ role: 1, division: 1, district: 1, upazila: 1, union: 1, marketName: 1 });
 userSchema.index({ createdAt: -1 });
-userSchema.index({ rightCount: -1, leftCount: -1 }); // লিডারবোর্ড ফাস্ট লোডিংয়ের জন্য
+userSchema.index({ rightCount: -1, leftCount: -1 });
 
-if (mongoose.models.User) {
-  delete mongoose.models.User;
-}
+if (mongoose.models.User) delete mongoose.models.User;
 
-const User = mongoose.model("User", userSchema);
-export default User;
+export default mongoose.model("User", userSchema);
