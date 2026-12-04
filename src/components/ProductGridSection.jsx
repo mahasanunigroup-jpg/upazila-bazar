@@ -35,12 +35,9 @@ export default function ProductGridSection({
   setSelectedProduct,
   handleAddToCart,
   addedId,
-
 }) {
-
   const [currentPage, setCurrentPage] = useState(1);
   const canShop = userRole !== "seller" && userRole !== "rider";
-
 
   const itemsPerPage = 24; // ২, ৩, ৪, ৬ সব গ্রিডের সাথে নিখুঁতভাবে মেলার জন্য ২৪টি
 
@@ -49,7 +46,7 @@ export default function ProductGridSection({
   const startIndex = (safePage - 1) * itemsPerPage;
   const currentProducts = filteredProducts.slice(
     startIndex,
-    startIndex + itemsPerPage
+    startIndex + itemsPerPage,
   );
 
   const handlePageChange = (pageNumber) => {
@@ -63,7 +60,7 @@ export default function ProductGridSection({
   return (
     <div id="product-grid-top" className="w-full min-w-0">
       {/* দোকান ফিল্টার পিল বার */}
-           {/* দোকান ফিল্টার পিল বার (কম্প্যাক্ট ও স্লিম) */}
+      {/* দোকান ফিল্টার পিল বার (কম্প্যাক্ট ও স্লিম) */}
       {availableShops.length > 1 && (
         <div className="bg-white px-2.5 py-2 sm:p-3 rounded-xl border border-gray-100 shadow-2xs mb-2.5 sm:mb-3.5 w-full overflow-hidden">
           <p className="text-[11px] sm:text-xs font-bold text-gray-500 mb-1.5 flex items-center gap-1">
@@ -113,7 +110,8 @@ export default function ProductGridSection({
                 </span>
               </div>
               <p className="text-[10px] sm:text-xs text-green-50 mt-0.5 truncate">
-                {currentShopDetails.marketName} • ★ {currentShopDetails.avgRating}
+                {currentShopDetails.marketName} • ★{" "}
+                {currentShopDetails.avgRating}
               </p>
             </div>
           </div>
@@ -207,8 +205,9 @@ export default function ProductGridSection({
             {currentProducts.map((product) => {
               const isWishlisted = wishlist.includes(product._id);
               const isAdded = addedId === product._id;
+              const isShopClosed = product.isShopOpen === false;
               const ratingVal = Number(
-                product.rating || product.averageRating || 0
+                product.rating || product.averageRating || 0,
               );
               const isMedicine =
                 product.category === "ওষুধ ও ফার্মেসি" ||
@@ -221,7 +220,7 @@ export default function ProductGridSection({
                   className="bg-white rounded-2xl border border-gray-100 shadow-2xs hover:shadow-md hover:border-green-300 transition-all duration-200 overflow-hidden flex flex-col justify-between group min-w-0"
                 >
                   {/* উপরের অংশ: ইমেজ ও তথ্য */}
-                                    {/* উপরের অংশ: ইমেজ ও তথ্য (একদম টাইট ও কম্প্যাক্ট গ্যাপ) */}
+                  {/* উপরের অংশ: ইমেজ ও তথ্য (একদম টাইট ও কম্প্যাক্ট গ্যাপ) */}
                   <div
                     onClick={() => setSelectedProduct(product)}
                     className="cursor-pointer flex-1 flex flex-col"
@@ -229,16 +228,12 @@ export default function ProductGridSection({
                     {/* ইমেজ বক্স (উপর-নিচে প্যাডিং একদম কমানো হয়েছে) */}
                     <div className="aspect-[16/11] sm:aspect-[4/3] w-full bg-gray-50/40 relative overflow-hidden px-2 py-0.5 border-b border-gray-50">
                       <img
-                        src={
-                          product.image ||
-                          "https://placehold.co"
-                        }
+                        src={product.image || "https://placehold.co"}
                         alt={product.title}
                         loading="lazy"
                         onError={(e) => {
                           e.target.onerror = null;
-                          e.target.src =
-                            "https://placehold.co";
+                          e.target.src = "https://placehold.co";
                         }}
                         className="w-full h-full object-contain object-center group-hover:scale-105 transition-transform duration-300"
                       />
@@ -269,12 +264,20 @@ export default function ProductGridSection({
                     <div className="px-2 py-1.5 flex-1 flex flex-col justify-between">
                       <div>
                         {/* সেলার ও রেটিং */}
+                        {/* সেলার ও রেটিং */}
                         <div className="flex items-center justify-between gap-1 text-[10px] text-gray-400 leading-none mb-0.5">
-                          <span className="flex items-center gap-0.5 truncate min-w-0">
-                            <Store className="w-2.5 h-2.5 text-green-600 shrink-0" />
+                          <span className="flex items-center gap-1 truncate min-w-0">
+                            <Store
+                              className={`w-2.5 h-2.5 shrink-0 ${isShopClosed ? "text-rose-500" : "text-green-600"}`}
+                            />
                             <span className="truncate">
                               {product.shopName || "উপজেলা স্টোর"}
                             </span>
+                            {isShopClosed && (
+                              <span className="bg-rose-100 text-rose-700 border border-rose-200 text-[9px] font-bold px-1 py-0.2 rounded shrink-0">
+                                বন্ধ (OFF)
+                              </span>
+                            )}
                           </span>
                           <span className="flex items-center gap-0.5 text-amber-500 font-semibold shrink-0">
                             <Star className="w-2.5 h-2.5 fill-amber-400" />
@@ -291,8 +294,12 @@ export default function ProductGridSection({
                         {(() => {
                           const rawTitle = product.title || "";
                           const pIdx = rawTitle.indexOf("(");
-                          const mainName = pIdx > 0 ? rawTitle.slice(0, pIdx).trim() : rawTitle;
-                          const unitText = pIdx > 0 ? rawTitle.slice(pIdx).trim() : "";
+                          const mainName =
+                            pIdx > 0
+                              ? rawTitle.slice(0, pIdx).trim()
+                              : rawTitle;
+                          const unitText =
+                            pIdx > 0 ? rawTitle.slice(pIdx).trim() : "";
 
                           return (
                             <h3
@@ -336,34 +343,36 @@ export default function ProductGridSection({
                     </div>
                   </div>
 
-
-                                    {/* কার্ডের একদম নিচে পুরো প্রস্থ জুড়ে থাকা কার্ট বাটন (শুধুমাত্র কাস্টমার বা গেস্টের জন্য) */}
-                                    {/* কার্ডের একদম নিচে পুরো প্রস্থ জুড়ে থাকা কার্ট বাটন (সবসময় দেখাবে, সেলার/রাইডারের জন্য নিষ্ক্রিয়) */}
+                  {/* কার্ডের একদম নিচে পুরো প্রস্থ জুড়ে থাকা কার্ট বাটন (শুধুমাত্র কাস্টমার বা গেস্টের জন্য) */}
+                  {/* কার্ডের একদম নিচে পুরো প্রস্থ জুড়ে থাকা কার্ট বাটন (সবসময় দেখাবে, সেলার/রাইডারের জন্য নিষ্ক্রিয়) */}
                   <button
                     type="button"
-                    disabled={!canShop}
-                    onClick={() => canShop && handleAddToCart(product)}
+                    disabled={!canShop || isShopClosed}
+                    onClick={() =>
+                      canShop && !isShopClosed && handleAddToCart(product)
+                    }
                     className={`w-full py-2 px-1.5 text-[10px] min-[380px]:text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 whitespace-nowrap transition-colors border-t ${
-                      !canShop
-                        ? "bg-green-50/70 text-green-700/75 border-green-100 cursor-not-allowed"
-                        : isAdded
-                        ? "bg-emerald-600 text-white border-emerald-600 cursor-pointer"
-                        : "bg-green-50/90 hover:bg-green-600 text-green-700 hover:text-white border-green-100 hover:border-green-600 cursor-pointer"
+                      isShopClosed
+                        ? "bg-rose-50 text-rose-600 border-rose-100 cursor-not-allowed"
+                        : !canShop
+                          ? "bg-green-50/70 text-green-700/75 border-green-100 cursor-not-allowed"
+                          : isAdded
+                            ? "bg-emerald-600 text-white border-emerald-600 cursor-pointer"
+                            : "bg-green-50/90 hover:bg-green-600 text-green-700 hover:text-white border-green-100 hover:border-green-600 cursor-pointer"
                     }`}
                   >
-                    {isAdded ? (
+                    {isShopClosed ? (
+                      "দোকান এখন বন্ধ"
+                    ) : isAdded ? (
                       <>
-                        <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                        <span>যুক্ত হয়েছে</span>
+                        <Check className="w-3.5 h-3.5" /> যুক্ত হয়েছে
                       </>
                     ) : (
                       <>
-                        <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                        <span>কার্টে যোগ করুন</span>
+                        <Plus className="w-3.5 h-3.5" /> কার্টে যোগ করুন
                       </>
                     )}
                   </button>
-
                 </div>
               );
             })}
@@ -381,20 +390,22 @@ export default function ProductGridSection({
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-                <button
-                  type="button"
-                  key={page}
-                  onClick={() => handlePageChange(page)}
-                  className={`w-9 h-9 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                    safePage === page
-                      ? "bg-green-600 text-white shadow-xs"
-                      : "bg-white border border-gray-200 text-gray-700 hover:border-green-500"
-                  }`}
-                >
-                  {page.toLocaleString("bn-BD")}
-                </button>
-              ))}
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map(
+                (page) => (
+                  <button
+                    type="button"
+                    key={page}
+                    onClick={() => handlePageChange(page)}
+                    className={`w-9 h-9 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+                      safePage === page
+                        ? "bg-green-600 text-white shadow-xs"
+                        : "bg-white border border-gray-200 text-gray-700 hover:border-green-500"
+                    }`}
+                  >
+                    {page.toLocaleString("bn-BD")}
+                  </button>
+                ),
+              )}
 
               <button
                 type="button"

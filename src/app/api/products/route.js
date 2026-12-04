@@ -1,23 +1,44 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { jwtVerify } from "jose";
+import { z } from "zod";
 import connectDB from "@/lib/db";
 import Product from "@/models/Product";
+import { getCached, redis } from "@/lib/redis";
 
-// ১. সুপার-ফাস্ট ক্যাশড GET API
+const createProductSchema = z.object({
+  title: z.string().min(2, "পণ্যের নাম আবশ্যক"),
+  description: z.string().optional().default(""),
+  price: z.coerce.number().positive("সঠিক মূল্য দিন"),
+  image: z.string().min(1, "পণ্যের ছবি আবশ্যক"),
+  category: z.string().min(1, "ক্যাটাগরি নির্বাচন করুন"),
+  stock: z.coerce.number().int().nonnegative().optional().default(10),
+  district: z.string().optional().default("কিশোরগঞ্জ"),
+  upazila: z.string().optional().default("ভৈরব"),
+  union: z.string().optional().default(""),
+  shopName: z.string().optional(),
+  sellerName: z.string().optional(),
+});
+
+// ১. Upstash Redis ক্যাশড GET API
 export async function GET() {
   try {
-    await connectDB();
-    const products = await Product.find({})
-      .select("title price image category stock district upazila union sellerId shopName sellerName")
-      .sort({ createdAt: -1 })
-      .limit(60) // প্রথম লোডে সর্বোচ্চ ৬০টি লেটেস্ট পণ্য দ্রুত আনবে
-      .lean();
+    const products = await getCached(
+      "products:latest:60",
+      async () => {
+        await connectDB();
+        return Product.find({})
+          .select("title price image category stock district upazila union sellerId shopName sellerName")
+          .sort({ createdAt: -1 })
+          .limit(60)
+          .lean();
+      },
+      60
+    );
 
     return NextResponse.json(products, {
       status: 200,
       headers: {
-        // ৬০ সেকেন্ড ক্যাশ থাকবে, এরপর ব্যাকগ্রাউন্ডে আপডেট হবে
         "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
       },
     });
@@ -27,41 +48,31 @@ export async function GET() {
   }
 }
 
-// ২. সিকিউর POST API (sellerId সহ)
+// ২. Zod ভ্যালিডেটেড POST API + ক্যাশ ইনভ্যালিডেশন
 export async function POST(req) {
   try {
     const cookieStore = await cookies();
     const token = cookieStore.get("token")?.value;
+    if (!token) return NextResponse.json({ error: "অনুগ্রহ করে আগে লগইন করুন" }, { status: 401 });
 
-    if (!token) {
-      return NextResponse.json({ error: "অনুগ্রহ করে আগে লগইন করুন" }, { status: 401 });
-    }
-
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-    const { payload } = await jwtVerify(token, secret);
-
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(process.env.JWT_SECRET));
     const currentSellerId = payload.userId || payload.id || payload._id;
-    if (!currentSellerId) {
-      return NextResponse.json({ error: "টোকেনে সেলার আইডি পাওয়া যায়নি" }, { status: 400 });
+    if (!currentSellerId) return NextResponse.json({ error: "টোকেনে সেলার আইডি পাওয়া যায়নি" }, { status: 400 });
+
+    const parsed = createProductSchema.safeParse(await req.json());
+    if (!parsed.success) {
+      return NextResponse.json({ error: parsed.error.issues[0]?.message || "ভুল তথ্য দেওয়া হয়েছে" }, { status: 400 });
     }
 
     await connectDB();
-    const body = await req.json();
-
     const newProduct = await Product.create({
-      title: body.title,
-      description: body.description,
-      price: Number(body.price),
-      image: body.image,
-      category: body.category,
-      stock: Number(body.stock) || 10,
-      district: body.district || "কিশোরগঞ্জ",
-      upazila: body.upazila || "ভৈরব",
-      union: body.union || "",
+      ...parsed.data,
       sellerId: currentSellerId,
-      shopName: body.shopName || "উপজেলা ভেরিফায়েড স্টোর",
-      sellerName: body.sellerName || payload.name || "স্থানীয় বিক্রেতা",
+      shopName: parsed.data.shopName || "উপজেলা ভেরিফায়েড স্টোর",
+      sellerName: parsed.data.sellerName || payload.name || "স্থানীয় বিক্রেতা",
     });
+
+    if (redis) await redis.del("products:latest:60").catch(() => {});
 
     return NextResponse.json(
       { success: true, message: "পণ্য সফলভাবে যুক্ত হয়েছে!", product: newProduct },

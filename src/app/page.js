@@ -9,49 +9,46 @@ import User from "@/models/User";
 import HomeClient from "@/components/HomeClient";
 import NoticeBanner from "@/components/NoticeBanner";
 
-function optimizeCloudinaryUrl(url) {
-  if (!url || typeof url !== "string") return "";
-  if (url.includes("://cloudinary.com") && url.includes("/upload/")) {
-    return url.replace("/upload/", "/upload/f_auto,q_auto:best,dpr_auto,w_600,c_limit/");
-  }
-  return url;
-}
+const optImg = (u) =>
+  u?.includes("://cloudinary.com") && u.includes("/upload/")
+    ? u.replace(
+        "/upload/",
+        "/upload/f_auto,q_auto:best,dpr_auto,w_600,c_limit/",
+      )
+    : u || "";
 
 async function getInitialUser() {
   try {
-    const cookieStore = await cookies();
-    const token = cookieStore.get("token")?.value;
+    const token = (await cookies()).get("token")?.value;
     if (!token) return null;
-
-    const secret = new TextEncoder().encode(process.env.JWT_SECRET);
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(
+      token,
+      new TextEncoder().encode(process.env.JWT_SECRET),
+    );
     const uid = payload.userId || payload.id || payload._id;
     if (!uid) return null;
 
     await connectDB();
-    const dbUser = await User.findById(uid)
+    const u = await User.findById(uid)
       .select("_id name email role shopName")
       .lean();
-
-    if (!dbUser) {
-      return {
-        _id: String(uid),
-        id: String(uid),
-        role: payload.role || null,
-        name: payload.name || "",
-        email: payload.email || "",
-        shopName: payload.shopName || "",
-      };
-    }
-
-    return {
-      _id: dbUser._id.toString(),
-      id: dbUser._id.toString(),
-      role: dbUser.role,
-      name: dbUser.name || "",
-      email: dbUser.email || "",
-      shopName: dbUser.shopName || "",
-    };
+    return u
+      ? {
+          _id: u._id.toString(),
+          id: u._id.toString(),
+          role: u.role,
+          name: u.name || "",
+          email: u.email || "",
+          shopName: u.shopName || "",
+        }
+      : {
+          _id: String(uid),
+          id: String(uid),
+          role: payload.role || null,
+          name: payload.name || "",
+          email: payload.email || "",
+          shopName: payload.shopName || "",
+        };
   } catch {
     return null;
   }
@@ -59,55 +56,75 @@ async function getInitialUser() {
 
 async function getInitialProducts() {
   await connection();
-
   try {
     await connectDB();
-
-    const [rawProducts, allReviews] = await Promise.all([
+    const [rawProducts, allReviews, sellers] = await Promise.all([
       Product.find({})
         .select(
-          "title description price image category stock district upazila union moholla sellerId shopName sellerName rating numReviews"
+          "title description price image category stock district upazila union moholla sellerId shopName sellerName rating numReviews",
         )
         .sort({ createdAt: -1 })
         .limit(120)
         .lean(),
       Review.find({}).select("productId rating").lean(),
+      User.find({ role: "seller" })
+        .select("_id isShopOpen autoSchedule shopOpenTime shopCloseTime")
+        .lean(),
     ]);
 
+    const nowTime = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).format(new Date());
+    const shopOpenMap = new Map(
+      sellers.map((s) => {
+        const inTime =
+          s.shopOpenTime &&
+          s.shopCloseTime &&
+          (s.shopOpenTime <= s.shopCloseTime
+            ? nowTime >= s.shopOpenTime && nowTime <= s.shopCloseTime
+            : nowTime >= s.shopOpenTime || nowTime <= s.shopCloseTime);
+        const open = s.autoSchedule ? Boolean(inTime) : s.isShopOpen !== false;
+        return [s._id.toString(), open];
+      }),
+    );
+
     const ratingMap = {};
-    allReviews.forEach((rev) => {
-      const pid = rev.productId?.toString();
+    allReviews.forEach((r) => {
+      const pid = r.productId?.toString();
       if (!pid) return;
-      if (!ratingMap[pid]) ratingMap[pid] = { sum: 0, count: 0 };
-      ratingMap[pid].sum += Number(rev.rating || 0);
-      ratingMap[pid].count += 1;
+      ratingMap[pid] = {
+        sum: (ratingMap[pid]?.sum || 0) + Number(r.rating || 0),
+        count: (ratingMap[pid]?.count || 0) + 1,
+      };
     });
 
     return rawProducts.map((p) => {
       const pid = p._id.toString();
-      const stats = ratingMap[pid];
-      const calculatedRating =
-        stats && stats.count > 0
-          ? Number((stats.sum / stats.count).toFixed(1))
-          : Number(p.rating) || 0;
-
+      const sid = p.sellerId ? p.sellerId.toString() : "";
+      const st = ratingMap[pid];
       return {
         _id: pid,
         title: p.title || "",
         description: p.description || "",
         price: Number(p.price) || 0,
-        image: optimizeCloudinaryUrl(p.image),
+        image: optImg(p.image),
         category: p.category || "মুদি",
         stock: Number(p.stock) || 10,
         district: p.district || "",
         upazila: p.upazila || "",
         union: p.union || "",
         moholla: p.moholla || "",
-        sellerId: p.sellerId ? p.sellerId.toString() : "",
+        sellerId: sid,
         shopName: p.shopName || "উপজেলা ভেরিফায়েড স্টোর",
         sellerName: p.sellerName || "স্থানীয় বিক্রেতা",
-        rating: calculatedRating,
-        numReviews: stats ? stats.count : Number(p.numReviews) || 0,
+        isShopOpen: sid && shopOpenMap.has(sid) ? shopOpenMap.get(sid) : true,
+        rating: st?.count
+          ? Number((st.sum / st.count).toFixed(1))
+          : Number(p.rating) || 0,
+        numReviews: st ? st.count : Number(p.numReviews) || 0,
       };
     });
   } catch (error) {
@@ -121,7 +138,9 @@ async function HomeContent() {
     getInitialProducts(),
     getInitialUser(),
   ]);
-  return <HomeClient initialProducts={initialProducts} initialUser={initialUser} />;
+  return (
+    <HomeClient initialProducts={initialProducts} initialUser={initialUser} />
+  );
 }
 
 export default function HomePage() {

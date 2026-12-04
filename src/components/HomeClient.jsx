@@ -64,12 +64,46 @@ export default function HomeClient({
     }
   }, [initialUser]);
 
+    useEffect(() => {
+    // ১. Pusher দিয়ে ১ সেকেন্ডে লাইভ আপডেট
+    let pusher;
+    if (process.env.NEXT_PUBLIC_PUSHER_KEY) {
+      pusher = new Pusher(process.env.NEXT_PUBLIC_PUSHER_KEY, {
+        cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER || "ap2",
+      });
+      pusher.subscribe("shops-channel").bind("shop-status-changed", ({ sellerId, isShopOpen }) => {
+        setProducts((prev) =>
+          prev.map((p) => (String(p.sellerId) === String(sellerId) ? { ...p, isShopOpen } : p))
+        );
+      });
+    }
+
+    // ২. অটো সময়সূচির সময় পার হলে রিলোড ছাড়াই অটো আপডেট (প্রতি ৩০ সেকেন্ডে)
+    const timer = setInterval(() => {
+      const nowTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date());
+      setProducts((prev) =>
+        prev.map((p) => {
+          if (!p.autoSchedule || !p.shopOpenTime || !p.shopCloseTime) return p;
+          const inTime = p.shopOpenTime <= p.shopCloseTime ? nowTime >= p.shopOpenTime && nowTime <= p.shopCloseTime : nowTime >= p.shopOpenTime || nowTime <= p.shopCloseTime;
+          return p.isShopOpen === inTime ? p : { ...p, isShopOpen: inTime };
+        })
+      );
+    }, 30000);
+
+    return () => {
+      clearInterval(timer);
+      if (pusher) { pusher.unbind_all(); pusher.disconnect(); }
+    };
+  }, []);
+
+
   const syncCart = (updatedCart) => {
     setCart(updatedCart);
     localStorage.setItem("upazila_cart", JSON.stringify(updatedCart));
   };
 
   const handleAddToCart = (product) => {
+    if (product.isShopOpen === false) return;
     const idx = cart.findIndex((item) => item._id === product._id);
     const updated = [...cart];
     if (idx > -1) {

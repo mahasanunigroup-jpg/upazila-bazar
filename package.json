@@ -9,6 +9,7 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@sentry/nextjs": "^11.23.0",
     "@upstash/redis": "^1.41.1",
     "bcryptjs": "^3.0.3",
     "bd-geojs": "^1.0.1",
@@ -19,6 +20,8 @@
     "next": "16.4.5",
     "next-cloudinary": "^7.0.0",
     "nodemailer": "^10.6.1",
+    "pusher": "^5.3.4",
+    "pusher-js": "^8.6.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-to-print": "^3.3.0",
